@@ -1066,18 +1066,75 @@ export function resolveScopedNewThreadProjectRef<
     readonly memberProjectRefs: readonly TRef[];
   }[];
   viewed: { readonly environmentId: string; readonly projectId: string } | null | undefined;
+  excludedEnvironmentIds?: ReadonlySet<string>;
 }): TRef | null {
   const [group, ...otherGroups] = input.scopedProjectGroups;
   if (input.shiftKey || !group || otherGroups.length > 0) return null;
+  const excludedIds = input.excludedEnvironmentIds?.size ? input.excludedEnvironmentIds : undefined;
+  const visibleMembers = excludedIds
+    ? group.memberProjectRefs.filter((ref) => !excludedIds.has(ref.environmentId))
+    : group.memberProjectRefs;
   const memberAt = (environmentId: string, projectId: string) =>
-    group.memberProjectRefs.find(
+    visibleMembers.find(
       (ref) => ref.environmentId === environmentId && ref.projectId === projectId,
     );
   return (
     (input.viewed && memberAt(input.viewed.environmentId, input.viewed.projectId)) ??
     memberAt(group.environmentId, group.id) ??
+    visibleMembers[0] ??
     null
   );
+}
+
+/** Excludes every known environment except `targetId`, preserving any unknown/offline exclusions. */
+export function soloSidebarEnvironment<T extends string>(
+  environmentIds: readonly T[],
+  excludedIds: ReadonlySet<T>,
+  targetId: T,
+): T[] {
+  const known = new Set(environmentIds);
+  const unknown = [...excludedIds].filter((id) => !known.has(id));
+  return [...unknown, ...environmentIds.filter((id) => id !== targetId)];
+}
+
+/**
+ * Multi-select toggle (Shift+click), matching the project filter:
+ * from "All environments" it starts a selection with `targetId`, toggling off
+ * the last visible environment resets back to all environments.
+ */
+export function toggleSidebarEnvironmentSelection<T extends string>(
+  environmentIds: readonly T[],
+  excludedIds: ReadonlySet<T>,
+  targetId: T,
+): T[] {
+  const visibleKnown = environmentIds.filter((id) => !excludedIds.has(id));
+  if (visibleKnown.length === environmentIds.length) {
+    return soloSidebarEnvironment(environmentIds, excludedIds, targetId);
+  }
+  if (!excludedIds.has(targetId)) {
+    if (visibleKnown.length <= 1) return [];
+    return [...excludedIds, targetId];
+  }
+  return [...excludedIds].filter((id) => id !== targetId);
+}
+
+/**
+ * Explicit exclusion toggle (Alt+click or EyeOff button). Keeps at least one
+ * known environment visible so the list can never be trapped empty.
+ */
+export function toggleSidebarEnvironmentExclusion<T extends string>(
+  environmentIds: readonly T[],
+  excludedIds: ReadonlySet<T>,
+  targetId: T,
+): T[] {
+  if (excludedIds.has(targetId)) {
+    return [...excludedIds].filter((id) => id !== targetId);
+  }
+  const visibleKnown = environmentIds.filter((id) => !excludedIds.has(id));
+  if (visibleKnown.length <= 1) {
+    return [...excludedIds];
+  }
+  return [...excludedIds, targetId];
 }
 
 export function orderItemsByPreferredIds<TItem, TId>(input: {

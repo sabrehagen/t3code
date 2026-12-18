@@ -100,6 +100,7 @@ function resolveSidebarProjectScopeKey(input: {
   readonly key: string | null;
   readonly settings?: ProjectGroupingSettings;
   readonly canClearMissingScope?: boolean;
+  readonly excludedEnvironmentIds?: ReadonlySet<EnvironmentId>;
 }): string | null {
   if (input.key === null) return null;
   const group =
@@ -110,6 +111,14 @@ function resolveSidebarProjectScopeKey(input: {
         resolveScratchProjectScopeKey(input.key, candidate.memberProjects, input.settings) ===
           candidate.projectKey,
     );
+  const excludedIds = input.excludedEnvironmentIds?.size ? input.excludedEnvironmentIds : undefined;
+  if (
+    group &&
+    excludedIds &&
+    group.memberProjectRefs.every((ref) => excludedIds.has(ref.environmentId))
+  ) {
+    return null;
+  }
   return group?.projectKey ?? (input.canClearMissingScope ? null : input.key);
 }
 
@@ -118,6 +127,7 @@ export function resolveSidebarProjectScopeKeys(input: {
   readonly keys: ReadonlyArray<string>;
   readonly settings?: ProjectGroupingSettings;
   readonly canClearMissingScope?: boolean;
+  readonly excludedEnvironmentIds?: ReadonlySet<EnvironmentId>;
 }): string[] {
   return [
     ...new Set(input.keys.flatMap((key) => resolveSidebarProjectScopeKey({ ...input, key }) ?? [])),
@@ -127,6 +137,7 @@ export function resolveSidebarProjectScopeKeys(input: {
 export function resolveSidebarProjectScope(
   input: Parameters<typeof resolveSidebarProjectScopeKeys>[0],
 ) {
+  const excludedIds = input.excludedEnvironmentIds?.size ? input.excludedEnvironmentIds : undefined;
   const projectScopeKeys = resolveSidebarProjectScopeKeys(input).filter(
     (key) => !input.groups.some((group) => group.projectKey === key && group.archived),
   );
@@ -141,7 +152,9 @@ export function resolveSidebarProjectScope(
       ? null
       : new Set(
           projectGroups.flatMap((group) =>
-            group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+            group.memberProjectRefs.flatMap((ref) =>
+              excludedIds?.has(ref.environmentId) ? [] : [`${ref.environmentId}:${ref.projectId}`],
+            ),
           ),
         );
   return { projectScopeKeys, projectGroups, scopedProjectKeys };
@@ -269,12 +282,17 @@ export function buildSidebarProjectSnapshots(
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
+  excludedEnvironmentIds?: ReadonlySet<EnvironmentId>;
 }) {
   const preferredProjectRef = input.preferredProjectRef;
+  const excludedIds = input.excludedEnvironmentIds?.size ? input.excludedEnvironmentIds : undefined;
   const entries = input.groups.flatMap((group): SidebarProjectPickerEntry[] => {
-    const members = group.memberProjects.filter(isPickableProjectMember);
+    const members = group.memberProjects.filter(
+      (project) => isPickableProjectMember(project) && !excludedIds?.has(project.environmentId),
+    );
     const isPreferred = preferredProjectRef
-      ? group.memberProjectRefs.some(
+      ? !excludedIds?.has(preferredProjectRef.environmentId) &&
+        group.memberProjectRefs.some(
           (projectRef) =>
             projectRef.environmentId === preferredProjectRef.environmentId &&
             projectRef.projectId === preferredProjectRef.projectId,
@@ -295,6 +313,7 @@ export function buildSidebarProjectPickerEntries(input: {
       members.find(
         (project) => project.environmentId === group.environmentId && project.id === group.id,
       ) ??
+      selectGroupDefaultProject(members) ??
       members[0];
     if (!targetProject) return [];
 

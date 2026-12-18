@@ -4,10 +4,14 @@ import { describe, expect, it } from "vite-plus/test";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { partitionThreadList } from "./threadList.ts";
 
-function shell(id: string, snoozedUntil: string | null): EnvironmentThreadShell {
+function shell(
+  id: string,
+  snoozedUntil: string | null,
+  environmentId: EnvironmentId = EnvironmentId.make("env-a"),
+): EnvironmentThreadShell {
   const thread: Partial<EnvironmentThreadShell> = {
     id: ThreadId.make(id),
-    environmentId: EnvironmentId.make("env-a"),
+    environmentId,
     projectId: ProjectId.make("project-a"),
     title: id,
     updatedAt: "2026-04-10T00:00:00.000Z",
@@ -41,5 +45,17 @@ describe("partitionThreadList", () => {
       "tie-b",
       "late",
     ]);
+  });
+
+  it("excludes threads belonging to excluded environments", () => {
+    const envA = EnvironmentId.make("env-a");
+    const envB = EnvironmentId.make("env-b");
+    const partition = partitionThreadList({
+      threads: [shell("a", null, envA), shell("b", null, envB)],
+      now: "2026-04-10T12:00:00.000Z",
+      excludedEnvironmentIds: new Set([envB]),
+    });
+
+    expect(partition.visibleThreads.map((thread) => thread.id)).toEqual(["a"]);
   });
 });

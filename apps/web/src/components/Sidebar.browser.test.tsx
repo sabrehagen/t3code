@@ -1532,3 +1532,91 @@ describe("sidebar thread project name", () => {
       .toBeInTheDocument();
   });
 });
+
+describe("sidebar environment filter", () => {
+  it("filters threads by soloing, multi-selecting, excluding, and resetting environments", async () => {
+    using stack = new DisposableStack();
+    const laptopId = EnvironmentId.make("env-laptop");
+    const studioId = EnvironmentId.make("env-studio");
+    const vpsId = EnvironmentId.make("env-vps");
+    const laptopProject: Project = { ...project("laptop-app"), environmentId: laptopId };
+    const studioProject: Project = { ...project("studio-app"), environmentId: studioId };
+    const vpsProject: Project = { ...project("vps-app"), environmentId: vpsId };
+    const laptopThread = makeThreadFixture({
+      environmentId: laptopId,
+      id: ThreadId.make("t-laptop"),
+      projectId: laptopProject.id,
+      title: "Laptop work",
+    });
+    const studioThread = makeThreadFixture({
+      environmentId: studioId,
+      id: ThreadId.make("t-studio"),
+      projectId: studioProject.id,
+      title: "Studio work",
+    });
+    const vpsThread = makeThreadFixture({
+      environmentId: vpsId,
+      id: ThreadId.make("t-vps"),
+      projectId: vpsProject.id,
+      title: "VPS work",
+    });
+
+    vi.mocked(useProjects).mockReturnValue([laptopProject, studioProject, vpsProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([laptopThread, studioThread, vpsThread]);
+    vi.mocked(useEnvironmentIdentities).mockReturnValue([
+      { environmentId: laptopId, label: "Laptop" },
+      { environmentId: studioId, label: "Studio" },
+      { environmentId: vpsId, label: "VPS" },
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [] });
+    stack.defer(() => {
+      useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [] });
+      vi.mocked(useEnvironmentIdentities).mockRestore();
+    });
+
+    await using screen = await render(
+      <>
+        <style>{appCss}</style>
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>
+      </>,
+    );
+
+    await expect.element(screen.getByText("Laptop work")).toBeVisible();
+    await expect.element(screen.getByText("Studio work")).toBeVisible();
+    await expect.element(screen.getByText("VPS work")).toBeVisible();
+
+    // Solo Studio with a single click (menu closes).
+    await userEvent.click(screen.getByRole("button", { name: "Environments" }));
+    await userEvent.click(page.getByRole("menuitem", { name: /^Studio/ }).getByText("Studio"));
+    await expect.element(page.getByRole("menu", { name: "Environments" })).not.toBeInTheDocument();
+    await expect.element(screen.getByText("Studio work")).toBeVisible();
+    await expect.element(screen.getByText("Laptop work")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("VPS work")).not.toBeInTheDocument();
+
+    // Reopen and Shift+click VPS to multi-select (menu stays open).
+    await userEvent.click(screen.getByRole("button", { name: "Environments: Studio" }));
+    await userEvent.keyboard("{Shift>}");
+    await userEvent.click(page.getByRole("menuitem", { name: /^VPS/ }).getByText("VPS"));
+    await userEvent.keyboard("{/Shift}");
+    await expect.element(page.getByRole("menu", { name: "Environments" })).toBeVisible();
+    await expect.element(screen.getByText("Studio work")).toBeVisible();
+    await expect.element(screen.getByText("VPS work")).toBeVisible();
+    await expect.element(screen.getByText("Laptop work")).not.toBeInTheDocument();
+
+    // Hide VPS via the inline exclude button; the last remaining environment cannot be hidden.
+    await userEvent.hover(page.getByRole("menuitem", { name: /^VPS/ }));
+    await userEvent.click(page.getByRole("button", { name: "Hide VPS" }));
+    await expect.element(screen.getByText("VPS work")).not.toBeInTheDocument();
+    await userEvent.hover(page.getByRole("menuitem", { name: /^Studio/ }));
+    await expect.element(page.getByRole("button", { name: "Hide Studio" })).toBeDisabled();
+
+    // Reset with All environments.
+    await userEvent.click(page.getByRole("menuitem", { name: "All environments" }));
+    await expect.element(screen.getByText("Laptop work")).toBeVisible();
+    await expect.element(screen.getByText("Studio work")).toBeVisible();
+    await expect.element(screen.getByText("VPS work")).toBeVisible();
+  });
+});

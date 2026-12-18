@@ -15,6 +15,9 @@ import {
 import {
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
+  soloSidebarEnvironment,
+  toggleSidebarEnvironmentExclusion,
+  toggleSidebarEnvironmentSelection,
   deleteSelectedThreadEntries,
   getFallbackThreadIdAfterDelete,
   pinOrderKeyBetween,
@@ -1000,7 +1003,7 @@ describe("resolveSidebarRouteReveal", () => {
   const hiddenKey = "environment-test:thread-test";
   const findThread = (key: string) => (key === hiddenKey ? hidden : undefined);
 
-  it("widens the scope for a newly opened thread the scope hides", () => {
+  it("widens the scope for a newly opened thread only when its environment is visible", () => {
     expect(
       resolveSidebarRouteReveal({
         reveal: { observedKey: "environment-test:other", pendingKey: null },
@@ -1008,10 +1011,23 @@ describe("resolveSidebarRouteReveal", () => {
         routeKeyInPlace: false,
         isSearching: false,
         scopedProjectKeys,
+        excludedEnvironmentIds: new Set(),
         delegatedUnderParent: new Set(),
         findThread,
       }),
     ).toEqual({ pendingKey: hiddenKey, widensScope: true });
+    expect(
+      resolveSidebarRouteReveal({
+        reveal: { observedKey: "environment-test:other", pendingKey: null },
+        routeKey: hiddenKey,
+        routeKeyInPlace: false,
+        isSearching: false,
+        scopedProjectKeys,
+        excludedEnvironmentIds: new Set([hidden.environmentId]),
+        delegatedUnderParent: new Set(),
+        findThread,
+      }),
+    ).toEqual({ pendingKey: hiddenKey, widensScope: false });
   });
 });
 
@@ -1112,6 +1128,51 @@ describe("resolveScopedNewThreadProjectRef", () => {
         viewed: { environmentId: "env-remote", projectId: "api-remote" },
       }),
     ).toBe(remote);
+  });
+
+  it("skips excluded environments when resolving a scoped project's new-thread target", () => {
+    expect(
+      resolveScopedNewThreadProjectRef({
+        shiftKey: false,
+        scopedProjectGroups: [api],
+        viewed: { environmentId: "env-local", projectId: "api-local" },
+        excludedEnvironmentIds: new Set(["env-local"]),
+      }),
+    ).toBe(remote);
+  });
+});
+
+describe("sidebar environment scope transitions", () => {
+  const environments = ["laptop", "studio", "vps"] as const;
+
+  it("solos an environment while preserving offline exclusions", () => {
+    expect(soloSidebarEnvironment(environments, new Set(["offline"]), "studio")).toEqual([
+      "offline",
+      "laptop",
+      "vps",
+    ]);
+  });
+
+  it("toggles multi-selection and resets to all when removing the last visible environment", () => {
+    const first = toggleSidebarEnvironmentSelection(environments, new Set(), "studio");
+    expect(first).toEqual(["laptop", "vps"]);
+    const second = toggleSidebarEnvironmentSelection(environments, new Set(first), "vps");
+    expect(second).toEqual(["laptop"]);
+    expect(toggleSidebarEnvironmentSelection(environments, new Set(first), "studio")).toEqual([]);
+  });
+
+  it("toggles exclusions without allowing the last visible environment to be hidden", () => {
+    const hideVps = toggleSidebarEnvironmentExclusion(environments, new Set(), "vps");
+    expect(hideVps).toEqual(["vps"]);
+    const hideStudio = toggleSidebarEnvironmentExclusion(environments, new Set(hideVps), "studio");
+    expect(hideStudio).toEqual(["vps", "studio"]);
+    expect(toggleSidebarEnvironmentExclusion(environments, new Set(hideStudio), "laptop")).toEqual([
+      "vps",
+      "studio",
+    ]);
+    expect(toggleSidebarEnvironmentExclusion(environments, new Set(hideStudio), "vps")).toEqual([
+      "studio",
+    ]);
   });
 });
 

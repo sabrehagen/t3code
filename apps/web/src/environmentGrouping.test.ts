@@ -4,6 +4,7 @@ import {
   buildPhysicalToLogicalProjectKeyMap,
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
+  resolveSidebarProjectScope,
 } from "./sidebarProjectGrouping";
 import type { Project } from "./types";
 
@@ -201,5 +202,70 @@ describe("environment grouping", () => {
       environmentId: primaryEnvironmentId,
       id: fallbackPrimary.id,
     });
+
+    const remoteOnlyEntries = buildSidebarProjectPickerEntries({
+      groups,
+      preferredProjectRef: {
+        environmentId: primaryEnvironmentId,
+        projectId: currentPrimary.id,
+      },
+      excludedEnvironmentIds: new Set([primaryEnvironmentId]),
+    });
+    expect(
+      remoteOnlyEntries.find(
+        (entry) => entry.group.projectKey === destinationRepositoryIdentity.canonicalKey,
+      )?.targetProject,
+    ).toMatchObject({
+      environmentId: remoteEnvironmentId,
+      id: destinationRemote.id,
+    });
+    expect(remoteOnlyEntries.some((entry) => entry.group.displayName === "fallback")).toBe(false);
+  });
+
+  it("suspends a project scope while all of its environments are excluded and restricts visible refs", () => {
+    const localOnly = makeProject({
+      id: ProjectId.make("local-only"),
+      title: "local-only",
+      workspaceRoot: "/tmp/local-only",
+    });
+    const sharedLocal = makeProject({
+      id: ProjectId.make("shared-local"),
+      repositoryIdentity,
+    });
+    const sharedRemote = makeProject({
+      id: ProjectId.make("shared-remote"),
+      environmentId: remoteEnvironmentId,
+      repositoryIdentity,
+    });
+    const groups = buildSidebarProjectSnapshots({
+      projects: [localOnly, sharedLocal, sharedRemote],
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    });
+    const localKey = groups.find((group) => group.displayName === "local-only")!.projectKey;
+    const sharedKey = groups.find(
+      (group) => group.projectKey === repositoryIdentity.canonicalKey,
+    )!.projectKey;
+
+    const suspended = resolveSidebarProjectScope({
+      groups,
+      keys: [localKey],
+      settings: defaultGroupingSettings,
+      excludedEnvironmentIds: new Set([primaryEnvironmentId]),
+    });
+    expect(suspended.projectScopeKeys).toEqual([]);
+    expect(suspended.scopedProjectKeys).toBeNull();
+
+    const filteredShared = resolveSidebarProjectScope({
+      groups,
+      keys: [sharedKey],
+      settings: defaultGroupingSettings,
+      excludedEnvironmentIds: new Set([primaryEnvironmentId]),
+    });
+    expect(filteredShared.projectScopeKeys).toEqual([sharedKey]);
+    expect(filteredShared.scopedProjectKeys).toEqual(
+      new Set([`${remoteEnvironmentId}:${sharedRemote.id}`]),
+    );
   });
 });

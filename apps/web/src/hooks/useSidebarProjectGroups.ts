@@ -135,25 +135,39 @@ export function sortLogicalProjectsByRanks<
     readonly projectKey: string;
     readonly memberProjectRefs: ReadonlyArray<ScopedProjectRef>;
   },
->(projects: readonly TProject[], ranks: ProjectSortRanks): TProject[] {
+>(
+  projects: readonly TProject[],
+  ranks: ProjectSortRanks,
+  excludedEnvironmentIds?: ReadonlySet<EnvironmentId>,
+): TProject[] {
   if (ranks.length === 0) return [...projects];
+  const excludedIds = excludedEnvironmentIds?.size ? excludedEnvironmentIds : undefined;
   const rankByProjectKey = new Map(
     ranks.map((entry) => [entry.physicalProjectKey, entry] as const),
   );
   return projects
     .map((project) => {
       let bestThreadRank: number | null = null;
+      let bestFallbackRank = -1;
       for (const ref of project.memberProjectRefs) {
+        if (excludedIds?.has(ref.environmentId)) continue;
         const entry = rankByProjectKey.get(`${ref.environmentId}\0${ref.projectId}`);
-        if (entry !== undefined && entry.threadRank !== null) {
+        if (entry === undefined) continue;
+        if (entry.threadRank !== null) {
           bestThreadRank =
             bestThreadRank === null ? entry.threadRank : Math.max(bestThreadRank, entry.threadRank);
+        }
+        if (entry.fallbackRank > bestFallbackRank) {
+          bestFallbackRank = entry.fallbackRank;
         }
       }
       const rank =
         bestThreadRank !== null
           ? bestThreadRank
-          : (rankByProjectKey.get(`${project.environmentId}\0${project.id}`)?.fallbackRank ?? -1);
+          : excludedIds?.has(project.environmentId)
+            ? bestFallbackRank
+            : (rankByProjectKey.get(`${project.environmentId}\0${project.id}`)?.fallbackRank ??
+              bestFallbackRank);
       return { project, rank };
     })
     .toSorted(
@@ -165,7 +179,7 @@ export function sortLogicalProjectsByRanks<
     .map(({ project }) => project);
 }
 
-export function useSidebarProjectGroups() {
+export function useSidebarProjectGroups(excludedEnvironmentIds?: ReadonlySet<EnvironmentId>) {
   const projects = useProjects();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
@@ -196,5 +210,5 @@ export function useSidebarProjectGroups() {
     },
     resolve,
   );
-  return sortLogicalProjectsByRanks(unsortedGroups, ranks);
+  return sortLogicalProjectsByRanks(unsortedGroups, ranks, excludedEnvironmentIds);
 }
