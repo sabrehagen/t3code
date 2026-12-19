@@ -8449,5 +8449,11 @@
   "bb1270b2126e33f3": ["Auf ", ["count"], " Umgebungen"],
   "7411bdeb7cecff5d": ["Alle anderen Clients auf ", ["environment"], " abmelden?"],
   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
-  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."]
+  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
+  "a268eb8b0b26943e": "Projekte ausschließen",
+  "6651a574c18f0763": "Projekte ausschließen",
+  "ff8280eacfa49a7a": ["Alle außer ", ["project"]],
+  "c6c44ccbd9dac8f1": [["count"], " ausgeschlossen"],
+  "c33f0d65704b9b3d": "Keine Threads in den angezeigten Projekten",
+  "2096bd46855f335e": "Ändere den Projektfilter oder erstelle eine neue Aufgabe."
 }

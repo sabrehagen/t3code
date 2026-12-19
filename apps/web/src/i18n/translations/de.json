@@ -13407,5 +13407,10 @@
   "bb1270b2126e33f3": ["Auf ", ["count"], " Umgebungen"],
   "7411bdeb7cecff5d": ["Alle anderen Clients auf ", ["environment"], " abmelden?"],
   "a3ba97233cdeb61c": ["Alle anderen Clients auf ", ["count"], " Umgebungen abmelden?"],
-  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."]
+  "5effc6199cade99e": ["Verknüpfungen von anderen Rechnern funktionieren dann nicht mehr: ", ["machines"], "."],
+  "4dcdf184897c0901": "Keine aktiven Threads in den angezeigten Projekten",
+  "4e609d098182f2c7": "Noch keine Threads in den angezeigten Projekten",
+  "eac9c798b379d1f5": ["Projekte (außer ", ["projects"], ")"],
+  "169f962baa0c0c4b": [["project"], " einschließen"],
+  "4fa0ac856250093b": [["project"], " ausschließen"]
 }

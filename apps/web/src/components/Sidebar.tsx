@@ -1133,6 +1133,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const projectGroupsRef = useRef(projectGroups);
   const persistedProjectScopeKeys = useUiStateStore((store) => store.sidebarProjectScopeKeys);
   const setPersistedProjectScopeKeys = useUiStateStore((store) => store.setSidebarProjectScopeKeys);
+  const persistedExcludedProjectScopeKeys = useUiStateStore(
+    (store) => store.sidebarExcludedProjectScopeKeys,
+  );
+  const setPersistedExcludedProjectScopeKeys = useUiStateStore(
+    (store) => store.setSidebarExcludedProjectScopeKeys,
+  );
   const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   const allProjectConfigsReady = useAtomValue(environmentProjects.projectConfigsReadyAtom);
   // Hold dropped rows until server placement is confirmed; block another pickup from replacing the hold.
@@ -1221,18 +1227,27 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setPersistedProjectScopeKeys(keys);
     scrollSidebarToTop(sidebarContentRef.current);
   });
+  const setExcludedProjectScopeKeys = useStableCallback((keys: readonly string[]) => {
+    clearSelection();
+    setPersistedExcludedProjectScopeKeys(keys);
+    scrollSidebarToTop(sidebarContentRef.current);
+  });
   // A scope whose project is gone reads as all projects once every snapshot has
   // loaded. The stored keys are left alone, so the scope returns with its project.
   // An archived project's scope reads as all projects, matching the menu.
   const scopeGroups = pickableProjectGroups(projectGroups);
-  const resolveProjectScope = (keys: readonly string[]) =>
+  const resolveProjectScope = (keys: readonly string[], excludedKeys: readonly string[]) =>
     resolveSidebarProjectScope({
       groups: projectGroups,
       keys,
+      excludedKeys,
       settings: projectGroupingSettings,
       canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
     });
-  const chosenProjectScope = resolveProjectScope(persistedProjectScopeKeys);
+  const chosenProjectScope = resolveProjectScope(
+    persistedProjectScopeKeys,
+    persistedExcludedProjectScopeKeys,
+  );
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
@@ -1277,7 +1292,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeKey: routeRevealKey,
     routeKeyInPlace,
     isSearching: !showThreadList,
-    scopedProjectKeys: chosenProjectScope.scopedProjectKeys,
+    // Keep an active exclusion filter intact when opening a thread from an excluded project.
+    scopedProjectKeys:
+      chosenProjectScope.excludedProjectGroups.length > 0
+        ? null
+        : chosenProjectScope.scopedProjectKeys,
     delegatedUnderParent,
     // An unsent draft's key names no thread, so it never scans the list.
     findThread: (key) =>
@@ -1304,12 +1323,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : [...persistedProjectScopeKeys, revealProjectGroup.projectKey];
   const {
     projectScopeKeys,
+    excludedProjectScopeKeys,
     projectGroups: scopedProjectGroups,
+    excludedProjectGroups,
     scopedProjectKeys,
   } = widenedProjectScopeKeys === null
     ? chosenProjectScope
-    : resolveProjectScope(widenedProjectScopeKeys);
-  const projectScopeKey = JSON.stringify([projectScopeKeys, excludedIds]);
+    : resolveProjectScope(widenedProjectScopeKeys, []);
+  const projectScopeKey = JSON.stringify([projectScopeKeys, excludedProjectScopeKeys, excludedIds]);
   const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
     const keys = filterSidebarProjectScopeKeysByEnvironment({
       groups: projectGroups,
@@ -1340,6 +1361,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         : [...persistedProjectScopeKeys, key],
     ),
   );
+  const toggleExcludedProjectScopeKey = useStableCallback((key: string) =>
+    setExcludedProjectScopeKeys(
+      excludedProjectScopeKeys.includes(key)
+        ? excludedProjectScopeKeys.filter((candidate) => candidate !== key)
+        : [...excludedProjectScopeKeys, key],
+    ),
+  );
   // The widened scope outlives the reveal, so it is written back to the persisted
   // scope. Route changes arrive from history, links and the palette, and only this
   // component holds the project groups that decide a widening, so no single
@@ -1360,7 +1388,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setDepartingThreadKey((current) => (current === threadKey ? null : current));
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
-  const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
+  const searchProjectRefs =
+    scopedProjectGroups.length > 0
+      ? scopedProjectGroups.flatMap((project) => project.memberProjectRefs)
+      : excludedProjectGroups.length > 0
+        ? projectGroups
+            .filter((group) => !excludedProjectScopeKeys.includes(group.projectKey))
+            .flatMap((group) => group.memberProjectRefs)
+        : [];
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(
@@ -1371,9 +1406,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         )
       : undefined;
   const threadSearch = useThreadSearch(connectedEnvironmentIds, threadSearchQuery, {
-    ...(scopedProjectGroups.length === 0
+    ...(scopedProjectKeys === null
       ? {}
-      : { projectIdsByEnvironment: groupProjectIdsByEnvironment(scopedProjectRefs) }),
+      : { projectIdsByEnvironment: groupProjectIdsByEnvironment(searchProjectRefs) }),
     ...(searchEnvironmentLabels === undefined
       ? {}
       : { environmentLabels: searchEnvironmentLabels }),
@@ -1523,10 +1558,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeRowThreadKey,
     departingThreadKey,
     folderGroups: boringSidebarEnabled
-      ? scopedProjectGroups.length === 0
-        ? // An archived project keeps a folder for its active threads, below the rest.
-          [...scopeGroups, ...projectGroups.filter((project) => project.archived)]
-        : scopedProjectGroups
+      ? scopedProjectGroups.length > 0
+        ? scopedProjectGroups
+        : // An archived project keeps a folder for its active threads, below the rest.
+          [
+            ...scopeGroups.filter((group) => !excludedProjectScopeKeys.includes(group.projectKey)),
+            ...projectGroups.filter((project) => project.archived),
+          ]
       : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
@@ -2505,7 +2543,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     !hasProjectFolders &&
     pinnedThreads.length + activeThreads.length + workingThreads.length + snoozedThreads.length ===
       0 &&
-    (settledCount === 0 || scopedProjectGroups.length > 0);
+    (settledCount === 0 || scopedProjectGroups.length > 0 || excludedProjectGroups.length > 0);
   const showEmptyState = useComposerDraftStore(
     (store) =>
       canShowEmptyState &&
@@ -3824,13 +3862,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   onChangeEnvironmentFilter={changeEnvironmentFilter}
                   scopeGroups={scopeGroups}
                   scopedProjectGroups={scopedProjectGroups}
+                  excludedProjectGroups={excludedProjectGroups}
                   projectScopeKeys={projectScopeKeys}
+                  excludedProjectScopeKeys={excludedProjectScopeKeys}
                   showProjectEnvironments={showProjectEnvironments}
                   primaryEnvironmentId={primaryEnvironmentId}
                   environmentMachineById={environmentMachineById}
                   keybindings={keybindings}
                   onSetProjectScopeKeys={setProjectScopeKeys}
                   onToggleProjectScopeKey={toggleProjectScopeKey}
+                  onToggleExcludedProjectScopeKey={toggleExcludedProjectScopeKey}
                   onOpenProjectSettings={openProjectSettings}
                   onOpenAddProject={openAddProjectCommandPalette}
                 />
@@ -3986,6 +4027,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       : scopedProjectGroups.length > 1
                         ? gt`No threads in these projects yet`
                         : gt`No threads in ${{ project: scopedProjectGroups[0]!.displayName }} yet`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setProjectScopeKeys([])}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+                  >
+                    <T>Show all projects</T>
+                  </button>
+                </>
+              ) : excludedProjectGroups.length > 0 ? (
+                <>
+                  <span>
+                    {settledCount > 0
+                      ? gt`No active threads in shown projects`
+                      : gt`No threads in shown projects yet`}
                   </span>
                   <button
                     type="button"

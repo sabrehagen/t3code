@@ -225,6 +225,7 @@ export type IssueSavedView = typeof IssueSavedView.Type;
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
   projectKey: Schema.NullOr(Schema.String),
+  excludedProjectKeys: Schema.optional(Schema.Array(Schema.String)),
 });
 
 const ThreadProjectRef = Schema.Struct({

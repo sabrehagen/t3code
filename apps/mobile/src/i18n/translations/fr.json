@@ -8309,5 +8309,11 @@
   "bb1270b2126e33f3": ["Sur ", ["count"], " environnements"],
   "7411bdeb7cecff5d": ["Déconnecter tous les autres clients sur ", ["environment"], " ?"],
   "a3ba97233cdeb61c": ["Déconnecter tous les autres clients sur ", ["count"], " environnements ?"],
-  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."]
+  "5effc6199cade99e": ["Les liens d’autres machines cessent de fonctionner : ", ["machines"], "."],
+  "a268eb8b0b26943e": "Exclure des projets",
+  "6651a574c18f0763": "Exclure des projets",
+  "ff8280eacfa49a7a": ["Tous sauf ", ["project"]],
+  "c6c44ccbd9dac8f1": [["count"], " exclus"],
+  "c33f0d65704b9b3d": "Aucun fil dans les projets affichés",
+  "2096bd46855f335e": "Modifiez le filtre de projet ou créez une nouvelle tâche."
 }

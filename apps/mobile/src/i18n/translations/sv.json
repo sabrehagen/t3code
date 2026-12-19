@@ -8049,5 +8049,11 @@
   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
+  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
+  "a268eb8b0b26943e": "Exkludera projekt",
+  "6651a574c18f0763": "Exkludera projekt",
+  "ff8280eacfa49a7a": ["Alla utom ", ["project"]],
+  "c6c44ccbd9dac8f1": ["Exkluderar ", ["count"]],
+  "c33f0d65704b9b3d": "Inga trådar i visade projekt",
+  "2096bd46855f335e": "Ändra projektfiltret eller skapa en ny uppgift."
 }

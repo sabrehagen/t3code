@@ -15,6 +15,7 @@ import type { HomeProjectSortOrder } from "./homeThreadList";
 export interface HomeListOptions {
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
+  readonly excludedProjectKeys: ReadonlyArray<string>;
   readonly projectSortOrder: HomeProjectSortOrder;
 }
 
@@ -23,14 +24,24 @@ export interface ResolvedHomeListOptions extends HomeListOptions {
 }
 
 function defaultHomeListOptions(filters?: ThreadListFilters): HomeListOptions {
+  const selectedProjectKey = filters?.projectKey ?? null;
+  const excludedProjectKeys =
+    selectedProjectKey !== null
+      ? []
+      : [...new Set((filters?.excludedProjectKeys ?? []).filter((key) => key.length > 0))];
   return {
     selectedEnvironmentId: filters?.environmentId ?? null,
-    selectedProjectKey: filters?.projectKey ?? null,
+    selectedProjectKey,
+    excludedProjectKeys,
     projectSortOrder:
       DEFAULT_SIDEBAR_PROJECT_SORT_ORDER === "manual"
         ? "updated_at"
         : DEFAULT_SIDEBAR_PROJECT_SORT_ORDER,
   };
+}
+
+function sameStringArray(left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean {
+  return left.length === right.length && left.every((entry, index) => entry === right[index]);
 }
 
 interface HomeListOptionsContextValue {
@@ -61,12 +72,16 @@ export function HomeListOptionsProvider({
     registry.set(optionsAtom, next);
     if (
       next.selectedEnvironmentId !== current.selectedEnvironmentId ||
-      next.selectedProjectKey !== current.selectedProjectKey
+      next.selectedProjectKey !== current.selectedProjectKey ||
+      !sameStringArray(next.excludedProjectKeys, current.excludedProjectKeys)
     ) {
       void savePreferences({
         threadListFilters: {
           environmentId: next.selectedEnvironmentId,
           projectKey: next.selectedProjectKey,
+          ...(next.excludedProjectKeys.length > 0
+            ? { excludedProjectKeys: [...next.excludedProjectKeys] }
+            : {}),
         },
       });
     }
@@ -100,7 +115,13 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
     updateOptions({ selectedEnvironmentId: value });
   };
   const setSelectedProjectKey = (value: string | null) => {
-    updateOptions({ selectedProjectKey: value });
+    updateOptions({ selectedProjectKey: value, excludedProjectKeys: [] });
+  };
+  const toggleExcludedProjectKey = (key: string) => {
+    const next = options.excludedProjectKeys.includes(key)
+      ? options.excludedProjectKeys.filter((candidate) => candidate !== key)
+      : [...options.excludedProjectKeys, key];
+    updateOptions({ selectedProjectKey: null, excludedProjectKeys: next });
   };
   const setProjectSortOrder = (value: HomeProjectSortOrder) => {
     updateOptions({ projectSortOrder: value });
@@ -109,6 +130,7 @@ export function useHomeListOptions(availableEnvironmentIds: ReadonlySet<Environm
     options: resolvedOptions,
     setSelectedEnvironmentId,
     setSelectedProjectKey,
+    toggleExcludedProjectKey,
     setProjectSortOrder,
   } as const;
 }

@@ -7797,5 +7797,11 @@
   "bb1270b2126e33f3": ["On ", ["count"], " environments"],
   "7411bdeb7cecff5d": ["Sign out all other clients on ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Sign out all other clients on ", ["count"], " environments?"],
-  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."]
+  "5effc6199cade99e": ["Links from other machines stop working: ", ["machines"], "."],
+  "a268eb8b0b26943e": "Exclude projects",
+  "6651a574c18f0763": "Exclude projects",
+  "ff8280eacfa49a7a": ["All except ", ["project"]],
+  "c6c44ccbd9dac8f1": ["Excluding ", ["count"]],
+  "c33f0d65704b9b3d": "No threads in shown projects",
+  "2096bd46855f335e": "Change the project filter or create a new task."
 }

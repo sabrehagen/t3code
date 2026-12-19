@@ -125,6 +125,8 @@ import {
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
   findHomeProjectScope,
+  resolveHomeExcludedProjectScopes,
+  resolveHomeProjectFilterRefs,
   type HomeProjectSortOrder,
   sortHomeProjectScopes,
 } from "./homeThreadList";
@@ -167,11 +169,13 @@ interface HomeScreenProps {
   readonly searchQuery: string;
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
+  readonly excludedProjectKeys?: ReadonlyArray<string>;
   readonly projectSortOrder: HomeProjectSortOrder;
   readonly projectGroupingMode: SidebarProjectGroupingMode;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
+  readonly onToggleExcludedProject?: (projectKey: string) => void;
   readonly onAddConnection: () => void;
   readonly onOpenSettings: () => void;
   readonly onStartNewTask: () => void;
@@ -434,6 +438,18 @@ export function HomeScreen(props: HomeScreenProps) {
     pickableProjectGroups(projectScopes),
     projectScopeKey,
   );
+  const excludedProjectScopes =
+    scopedProjectGroup !== null
+      ? []
+      : resolveHomeExcludedProjectScopes(projectScopes, props.projects, {
+          excludedProjectKeys: props.excludedProjectKeys ?? [],
+          projectGroupingMode: props.projectGroupingMode,
+        });
+  const scopedProjectRefs = resolveHomeProjectFilterRefs({
+    projectScopes,
+    filterScope: scopedProjectGroup,
+    excludedScopes: excludedProjectScopes,
+  });
   const projectDisplayNameByKey = useMemo(
     () => homeProjectDisplayNamesByKey(projects, projectScopes),
     [projects, projectScopes],
@@ -450,7 +466,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectDisplayNameByKey,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: scopedProjectGroup?.projectRefs ?? null,
+    projectRefs: scopedProjectRefs,
     query: props.searchQuery,
     selectedThreadKey,
   });
@@ -467,7 +483,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const handleUnsettleThread = props.onUnsettleThread;
   const [noticeClearance, setNoticeClearance] = useState(0);
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
-  const settledResetKey = `${props.selectedEnvironmentId ?? "all"}:${projectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
+  const settledResetKey = `${props.selectedEnvironmentId ?? "all"}:${projectScopeKey ?? (excludedProjectScopes.length > 0 ? `exclude:${excludedProjectScopes.map((scope) => scope.key).join(",")}` : "all")}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   if (lastSettledResetKey !== settledResetKey) {
     setLastSettledResetKey(settledResetKey);
@@ -503,6 +519,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectScopes,
     threads: props.threads,
     filterScope: scopedProjectGroup,
+    excludedScopes: excludedProjectScopes,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
   });
@@ -557,7 +574,7 @@ export function HomeScreen(props: HomeScreenProps) {
     threads: props.threads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
-    projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
+    projectRefs: scopedProjectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -1070,8 +1087,10 @@ export function HomeScreen(props: HomeScreenProps) {
           }))}
           selectedEnvironmentId={props.selectedEnvironmentId}
           selectedProjectKey={props.selectedProjectKey}
+          excludedProjectKeys={excludedProjectScopes.map((scope) => scope.key)}
           onEnvironmentChange={props.onEnvironmentChange}
           onProjectChange={props.onProjectChange}
+          onToggleExcludedProject={props.onToggleExcludedProject}
           selectionActive={selectionMode}
           onToggleSelectionMode={
             visibleThreads.length > 0 || selectionMode
@@ -1106,6 +1125,12 @@ export function HomeScreen(props: HomeScreenProps) {
       <EmptyState
         title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
         detail={gt`Choose another project or create a new task.`}
+        variant={Platform.OS === "android" ? "plain" : undefined}
+      />
+    ) : excludedProjectScopes.length > 0 ? (
+      <EmptyState
+        title={gt`No threads in shown projects`}
+        detail={gt`Change the project filter or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : selectedEnvironmentLabel ? (

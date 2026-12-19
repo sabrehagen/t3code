@@ -3,6 +3,8 @@ export {
   findHomeProjectScope,
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
+  resolveHomeExcludedProjectScopes,
+  resolveHomeProjectFilterRefs,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
   type HomeProjectScope,

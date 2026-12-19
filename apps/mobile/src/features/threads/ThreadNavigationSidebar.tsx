@@ -86,6 +86,8 @@ import {
   buildHomeProjectScopes,
   homeProjectDisplayNamesByKey,
   homeProjectIconFallbacksByKey,
+  resolveHomeExcludedProjectScopes,
+  resolveHomeProjectFilterRefs,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
 } from "../home/homeThreadList";
@@ -230,7 +232,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const availableEnvironmentIds = new Set(
     environments.map((environment) => environment.environmentId),
   );
-  const { options, setSelectedEnvironmentId, setSelectedProjectKey } =
+  const { options, setSelectedEnvironmentId, setSelectedProjectKey, toggleExcludedProjectKey } =
     useHomeListOptions(availableEnvironmentIds);
   const searchEnvironmentIds =
     options.selectedEnvironmentId === null
@@ -276,6 +278,16 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     [projects, projectScopes],
   );
   const selectedProjectScope = resolveHomeProjectFilterScope(projectScopes, projects, options);
+  const excludedProjectScopes =
+    selectedProjectScope !== null
+      ? []
+      : resolveHomeExcludedProjectScopes(projectScopes, projects, options);
+  const excludedProjectKeys = excludedProjectScopes.map((scope) => scope.key);
+  const scopedProjectRefs = resolveHomeProjectFilterRefs({
+    projectScopes,
+    filterScope: selectedProjectScope,
+    excludedScopes: excludedProjectScopes,
+  });
   // This map reaches LegendList's extraData, which re-renders every row whenever it changes
   // identity; the hook keeps it stable.
   const {
@@ -289,11 +301,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectDisplayNameByKey,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: selectedProjectScope?.projectRefs ?? null,
+    projectRefs: scopedProjectRefs,
     query: props.searchQuery,
     selectedThreadKey,
   });
   const selectedProjectKey = selectedProjectScope?.key ?? null;
+  const projectFilterResetKey =
+    selectedProjectKey ??
+    (excludedProjectKeys.length > 0 ? `exclude:${excludedProjectKeys.join(",")}` : "all");
   const projectByKey = useMemo(() => {
     const map = new Map<string, EnvironmentProject>();
     for (const project of projects) {
@@ -305,7 +320,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const [noticeClearance, setNoticeClearance] = useState(0);
   const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const listActive = tabActive && props.visible;
-  const settledResetKey = `${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
+  const settledResetKey = `${options.selectedEnvironmentId ?? "all"}:${projectFilterResetKey}:${props.searchQuery.trim()}`;
   const [lastSettledResetKey, setLastSettledResetKey] = useState(settledResetKey);
   const resetSelection = lastSettledResetKey !== settledResetKey;
   if (resetSelection) {
@@ -347,6 +362,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     projectScopes,
     threads: launchingThreads,
     filterScope: selectedProjectScope,
+    excludedScopes: excludedProjectScopes,
     collapsedKeys: collapsedProjectFolderKeys,
     selectedThreadKey,
   });
@@ -400,7 +416,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     threads: launchingThreads,
     pendingTasks,
     environmentId: options.selectedEnvironmentId,
-    projectRefs: selectedProjectScope === null ? null : selectedProjectScope.projectRefs,
+    projectRefs: scopedProjectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -483,7 +499,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       activeNewTask === null &&
       shelfPreferencesLoaded,
     options.selectedEnvironmentId,
-    selectedProjectKey,
+    projectFilterResetKey,
     () => listRef.current?.getState(),
   );
 
@@ -815,15 +831,20 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         accessibilityLabel: gt`Search threads`,
       }}
       filter={{
-        customized: options.selectedEnvironmentId !== null || selectedProjectKey !== null,
+        customized:
+          options.selectedEnvironmentId !== null ||
+          selectedProjectKey !== null ||
+          excludedProjectKeys.length > 0,
         items: buildHomeListFilterMenuItems(
           {
             environments,
             projects: projectFilterOptions,
             selectedEnvironmentId: options.selectedEnvironmentId,
             selectedProjectKey,
+            excludedProjectKeys,
             onEnvironmentChange: setSelectedEnvironmentId,
             onProjectChange: setSelectedProjectKey,
+            onToggleExcludedProject: toggleExcludedProjectKey,
             ...(visibleThreads.length > 0 && !selectionMode
               ? { onSelectThreads: () => startSelection() }
               : {}),
@@ -863,7 +884,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                   : gt`No matching threads`
               : selectedProjectScope !== null
                 ? gt`No threads in ${{ project: selectedProjectScope.title }}`
-                : gt`No threads yet`}
+                : excludedProjectScopes.length > 0
+                  ? gt`No threads in shown projects`
+                  : gt`No threads yet`}
       </Text>
       {showAddEnvironment ? (
         <View className={Platform.OS === "android" ? "self-center" : "px-2"}>
