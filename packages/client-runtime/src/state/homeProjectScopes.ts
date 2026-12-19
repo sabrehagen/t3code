@@ -111,6 +111,42 @@ export function resolveHomeProjectFilterScope(
   return pickableProjectGroups(scopes).find((scope) => scope.key === key) ?? null;
 }
 
+/** Excluded project scopes for a mobile thread list's filter; unknown or archived keys are ignored. */
+export function resolveHomeExcludedProjectScopes(
+  scopes: ReadonlyArray<HomeProjectScope>,
+  projects: ReadonlyArray<EnvironmentProject>,
+  options: {
+    readonly excludedProjectKeys: ReadonlyArray<string>;
+    readonly projectGroupingMode: SidebarProjectGroupingMode;
+  },
+): ReadonlyArray<HomeProjectScope> {
+  if (options.excludedProjectKeys.length === 0) return [];
+  const resolvedKeys = new Set(
+    options.excludedProjectKeys.flatMap((key) => {
+      const resolved = resolveScratchProjectScopeKey(key, projects, {
+        sidebarProjectGroupingMode: options.projectGroupingMode,
+        sidebarProjectGroupingOverrides: {},
+      });
+      return resolved === null ? [] : [resolved];
+    }),
+  );
+  return pickableProjectGroups(scopes).filter((scope) => resolvedKeys.has(scope.key));
+}
+
+/** Effective project refs for a mobile thread list and search; `null` means all projects. */
+export function resolveHomeProjectFilterRefs(input: {
+  readonly projectScopes: ReadonlyArray<HomeProjectScope>;
+  readonly filterScope: HomeProjectScope | null;
+  readonly excludedScopes: ReadonlyArray<HomeProjectScope>;
+}): ReadonlyArray<ScopedProjectRef> | null {
+  if (input.filterScope !== null) return input.filterScope.projectRefs;
+  if (input.excludedScopes.length === 0) return null;
+  const excludedKeys = new Set(input.excludedScopes.map((scope) => scope.key));
+  return input.projectScopes
+    .filter((scope) => !excludedKeys.has(scope.key))
+    .flatMap((scope) => scope.projectRefs);
+}
+
 export function findHomeProjectScope(
   scopes: ReadonlyArray<HomeProjectScope>,
   key: string | null,
@@ -226,10 +262,18 @@ export function buildBoringProjectFolderScopes(input: {
   readonly projectScopes: ReadonlyArray<HomeProjectScope>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly filterScope: HomeProjectScope | null;
+  readonly excludedScopes?: ReadonlyArray<HomeProjectScope>;
 }): ReadonlyArray<HomeProjectScope> {
   if (input.filterScope !== null) return [input.filterScope];
+  const excludedKeys =
+    input.excludedScopes && input.excludedScopes.length > 0
+      ? new Set(input.excludedScopes.map((scope) => scope.key))
+      : null;
   const sorted = sortHomeProjectScopes({
-    scopes: input.projectScopes,
+    scopes:
+      excludedKeys === null
+        ? input.projectScopes
+        : input.projectScopes.filter((scope) => !excludedKeys.has(scope.key)),
     threads: input.threads,
     pendingTasks: [],
     projectSortOrder: "updated_at",

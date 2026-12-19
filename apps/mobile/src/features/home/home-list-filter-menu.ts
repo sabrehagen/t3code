@@ -50,8 +50,10 @@ export function buildHomeListFilterMenuItems(
     readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
     readonly selectedEnvironmentId: EnvironmentId | null;
     readonly selectedProjectKey: string | null;
+    readonly excludedProjectKeys?: ReadonlyArray<string>;
     readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
+    readonly onToggleExcludedProject?: (projectKey: string) => void;
     readonly onSelectThreads?: () => void;
   },
   resolve: MessageResolver = mSource,
@@ -89,6 +91,8 @@ export function buildHomeListFilterMenuItems(
   ];
 
   if (props.projects.length > 0) {
+    const excludedKeys = props.excludedProjectKeys ?? [];
+    const excludedKeySet = new Set(excludedKeys);
     items.push({
       id: "project",
       title: resolve(msg({ context: "filter menu heading" })`Project`),
@@ -96,7 +100,7 @@ export function buildHomeListFilterMenuItems(
         {
           id: "project:all",
           title: resolve(msg("All projects")),
-          selected: props.selectedProjectKey === null,
+          selected: props.selectedProjectKey === null && excludedKeys.length === 0,
           onPress: () => props.onProjectChange(null),
         },
         ...props.projects.map((project) => ({
@@ -107,6 +111,20 @@ export function buildHomeListFilterMenuItems(
         })),
       ],
     });
+    if (props.onToggleExcludedProject) {
+      const onToggleExcludedProject = props.onToggleExcludedProject;
+      items.push({
+        id: "exclude-project",
+        title: resolve(msg({ context: "filter menu heading" })`Exclude projects`),
+        items: props.projects.map((project) => ({
+          id: `exclude-project:${project.key}`,
+          title: project.label,
+          icon: "eye.slash",
+          selected: excludedKeySet.has(project.key),
+          onPress: () => onToggleExcludedProject(project.key),
+        })),
+      });
+    }
   }
 
   return items;

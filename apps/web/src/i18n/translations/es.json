@@ -23962,5 +23962,10 @@
   "c92bbabf1eecd3d7": "Solicitudes de acceso a T3 Connect",
   "af82430ae1f4707a": "Recibe una notificación cuando una máquina solicite unirse. Si descartas la notificación o rechazas la solicitud, se silenciarán las notificaciones durante 24 horas.",
   "01a419e11bbdf6df": "Añadir máquina",
-  "db97f5806fa2df30": "Nombre declarado"
+  "db97f5806fa2df30": "Nombre declarado",
+  "4dcdf184897c0901": "No hay hilos activos en los proyectos mostrados",
+  "4e609d098182f2c7": "Aún no hay hilos en los proyectos mostrados",
+  "eac9c798b379d1f5": ["Proyectos (excluyendo ", ["projects"], ")"],
+  "169f962baa0c0c4b": ["Incluir ", ["project"]],
+  "4fa0ac856250093b": ["Excluir ", ["project"]]
 }

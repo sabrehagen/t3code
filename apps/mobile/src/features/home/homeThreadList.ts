@@ -2,6 +2,8 @@ export {
   buildHomeProjectScopes,
   findHomeProjectScope,
   homeProjectIconFallbacksByKey,
+  resolveHomeExcludedProjectScopes,
+  resolveHomeProjectFilterRefs,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
   type HomeProjectScope,

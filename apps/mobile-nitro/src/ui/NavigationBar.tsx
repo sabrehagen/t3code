@@ -456,6 +456,9 @@ export function useSearchField(): SearchField {
 export type FilterGroup = {
   readonly items: ReadonlyArray<NavigationFilter>;
   readonly select: (id: string) => boolean;
+  readonly chipLabel?: string;
+  readonly chipSystemImage?: string;
+  readonly active?: boolean;
 };
 
 export function filterGroup<Value extends string>(

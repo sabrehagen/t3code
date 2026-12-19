@@ -53,6 +53,8 @@ import {
   buildBoringProjectFolderScopes,
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
+  resolveHomeExcludedProjectScopes,
+  resolveHomeProjectFilterRefs,
   resolveHomeProjectFilterScope,
   resolveProjectFolderNewThreadProject,
   sortHomeProjectScopes,
@@ -706,17 +708,107 @@ function ChatsContent() {
     selectedProjectKey: savedFilters.projectKey,
     projectGroupingMode,
   });
-  const projectFilter = projectScope?.key ?? "all";
-  const projectRefs = projectScope?.projectRefs ?? null;
-  const saveFilters = useCallback(
-    (patch: Partial<typeof savedFilters>) =>
-      void savePreferences({
-        threadListFilters: { ...readPreferences().threadListFilters, ...patch },
-      }),
-    [],
+  const excludedScopes = useMemo(
+    () =>
+      projectScope !== null
+        ? []
+        : resolveHomeExcludedProjectScopes(projectScopes, projects, {
+            excludedProjectKeys: savedFilters.excludedProjectKeys ?? [],
+            projectGroupingMode,
+          }),
+    [projectScope, projectScopes, projects, savedFilters.excludedProjectKeys, projectGroupingMode],
   );
+  const excludedProjectKeys = useMemo(
+    () => excludedScopes.map((scope) => scope.key),
+    [excludedScopes],
+  );
+  const projectFilter =
+    projectScope?.key ??
+    (excludedProjectKeys.length > 0 ? `exclude:${excludedProjectKeys.join(",")}` : "all");
+  const projectRefs = useMemo(
+    () =>
+      resolveHomeProjectFilterRefs({
+        projectScopes,
+        filterScope: projectScope,
+        excludedScopes,
+      }),
+    [projectScopes, projectScope, excludedScopes],
+  );
+  const saveFilters = useCallback((patch: Partial<typeof savedFilters>) => {
+    const next = { ...readPreferences().threadListFilters, ...patch };
+    const { excludedProjectKeys: nextExcluded, ...rest } = next;
+    void savePreferences({
+      threadListFilters: {
+        ...rest,
+        ...(nextExcluded && nextExcluded.length > 0 ? { excludedProjectKeys: nextExcluded } : {}),
+      },
+    });
+  }, []);
   const machineByEnvironmentId = listEnvironments.machineByEnvironmentId;
   const { chipGroups, chipsKey } = useMemo(() => {
+    const projectHeading = m(msg({ context: "filter menu heading" })`Project`);
+    const excludeHeading = m(msg({ context: "filter menu heading" })`Exclude projects`);
+    const excludedKeySet = new Set(excludedProjectKeys);
+    const projectChipLabel =
+      projectScope?.title ??
+      (excludedScopes.length === 1
+        ? m(msg`All except ${{ project: excludedScopes[0]!.title }}`)
+        : excludedScopes.length > 1
+          ? m(msg`Excluding ${{ count: excludedScopes.length }}`)
+          : m(msg("All projects")));
+    const projectGroup: FilterGroup = {
+      chipLabel: projectChipLabel,
+      ...(excludedScopes.length > 0 ? { chipSystemImage: "eye.slash" } : {}),
+      active: projectScope !== null || excludedScopes.length > 0,
+      items: [
+        {
+          id: `${projectHeading}:all`,
+          title: m(msg("All projects")),
+          group: projectHeading,
+          on: projectScope === null && excludedScopes.length === 0,
+        },
+        ...projectOptions.map((scope) => ({
+          id: `${projectHeading}:${scope.key}`,
+          title: scope.title,
+          group: projectHeading,
+          on: scope.key === projectScope?.key,
+        })),
+        ...projectOptions.map((scope) => ({
+          id: `${excludeHeading}:${scope.key}`,
+          title: scope.title,
+          systemImage: "eye.slash",
+          group: excludeHeading,
+          on: excludedKeySet.has(scope.key),
+        })),
+      ],
+      select: (chosen) => {
+        if (chosen === `${projectHeading}:all`) {
+          saveFilters({ projectKey: null, excludedProjectKeys: undefined });
+          return true;
+        }
+        const included = projectOptions.find(
+          (scope) => `${projectHeading}:${scope.key}` === chosen,
+        );
+        if (included !== undefined) {
+          saveFilters({ projectKey: included.key, excludedProjectKeys: undefined });
+          return true;
+        }
+        const excluded = projectOptions.find(
+          (scope) => `${excludeHeading}:${scope.key}` === chosen,
+        );
+        if (excluded !== undefined) {
+          const next = excludedKeySet.has(excluded.key)
+            ? excludedProjectKeys.filter((key) => key !== excluded.key)
+            : [...excludedProjectKeys, excluded.key];
+          saveFilters({
+            projectKey: null,
+            excludedProjectKeys: next.length > 0 ? next : undefined,
+          });
+          return true;
+        }
+        return false;
+      },
+    };
     const chipGroups = [
       filterGroup(
         m(msg({ context: "filter menu heading" })`Environment`),
@@ -734,24 +826,28 @@ function ChatsContent() {
         environmentFilter,
         (value) => saveFilters({ environmentId: value === "all" ? null : value }),
       ),
-      filterGroup(
-        m(msg({ context: "filter menu heading" })`Project`),
-        [
-          { value: "all", label: m(msg("All projects")) },
-          ...projectOptions.map((scope) => ({ value: scope.key, label: scope.title })),
-        ],
-        projectFilter,
-        (value) => saveFilters({ projectKey: value === "all" ? null : value }),
-      ),
+      projectGroup,
     ];
-    return { chipGroups, chipsKey: JSON.stringify(chipGroups.map((group) => group.items)) };
+    return {
+      chipGroups,
+      chipsKey: JSON.stringify(
+        chipGroups.map((group) => ({
+          items: group.items,
+          chipLabel: group.chipLabel,
+          chipSystemImage: group.chipSystemImage,
+          active: group.active,
+        })),
+      ),
+    };
   }, [
     environmentFilter,
+    excludedProjectKeys,
+    excludedScopes,
     filterEnvironments,
     m,
     machineByEnvironmentId,
-    projectFilter,
     projectOptions,
+    projectScope,
     saveFilters,
   ]);
   const listChips: ReadonlyArray<FilterGroup | ChipButton> = chipGroups;
@@ -818,6 +914,7 @@ function ChatsContent() {
       projectScopes,
       threads,
       filterScope: projectScope,
+      excludedScopes,
     });
     return {
       folderScopeByKey: new Map(scopes.map((scope) => [scope.key, scope] as const)),
@@ -832,6 +929,7 @@ function ChatsContent() {
     projectScopes,
     threads,
     projectScope,
+    excludedScopes,
     preferences.threadListCollapsedProjectFolders,
     showAllFolderKeys,
   ]);
@@ -1316,18 +1414,23 @@ function ChatsContent() {
                 title: m(msg`No threads in ${{ name: projectScope.title }}`),
                 detail: m(msg("Choose another project or create a new task.")),
               }
-            : environmentFilter !== "all"
+            : excludedScopes.length > 0
               ? {
-                  title:
-                    selectedEnvironmentLabel === null
-                      ? m(msg("No threads in this environment"))
-                      : m(msg`No threads in ${{ name: selectedEnvironmentLabel }}`),
-                  detail: m(msg("Choose another environment or create a new task.")),
+                  title: m(msg("No threads in shown projects")),
+                  detail: m(msg("Change the project filter or create a new task.")),
                 }
-              : {
-                  title: m(msg("No threads yet")),
-                  detail: m(msg("Create a task to start a new coding session.")),
-                };
+              : environmentFilter !== "all"
+                ? {
+                    title:
+                      selectedEnvironmentLabel === null
+                        ? m(msg("No threads in this environment"))
+                        : m(msg`No threads in ${{ name: selectedEnvironmentLabel }}`),
+                    detail: m(msg("Choose another environment or create a new task.")),
+                  }
+                : {
+                    title: m(msg("No threads yet")),
+                    detail: m(msg("Create a task to start a new coding session.")),
+                  };
 
   const [rows] = useState(() => new ListDataSource<Rows>({ isContentEqualByType: rowContent }));
   const [noticeClearance, setNoticeClearance] = useState(0);
@@ -1639,7 +1742,7 @@ function ChatsContent() {
       environmentFilter === "all" ? null : environmentFilter,
     );
     if (next === null) return false;
-    saveFilters({ environmentId: next, projectKey: null });
+    saveFilters({ environmentId: next, projectKey: null, excludedProjectKeys: undefined });
     return true;
   });
 

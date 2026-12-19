@@ -23795,5 +23795,10 @@
   "c92bbabf1eecd3d7": "Förfrågningar om att gå med i T3 Connect",
   "af82430ae1f4707a": "Visa en avisering när en maskin vill ansluta. Om du stänger aviseringen eller avslår förfrågan tystas nya aviseringar i 24 timmar.",
   "01a419e11bbdf6df": "Lägg till maskin",
-  "db97f5806fa2df30": "Rapporterat namn"
+  "db97f5806fa2df30": "Rapporterat namn",
+  "4dcdf184897c0901": "Inga aktiva trådar i visade projekt",
+  "4e609d098182f2c7": "Inga trådar i visade projekt än",
+  "eac9c798b379d1f5": ["Projekt (exklusive ", ["projects"], ")"],
+  "169f962baa0c0c4b": ["Inkludera ", ["project"]],
+  "4fa0ac856250093b": ["Exkludera ", ["project"]]
 }

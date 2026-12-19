@@ -146,26 +146,48 @@ export function filterSidebarProjectScopeKeysByEnvironment(input: {
 }
 
 export function resolveSidebarProjectScope(
-  input: Parameters<typeof resolveSidebarProjectScopeKeys>[0],
+  input: Parameters<typeof resolveSidebarProjectScopeKeys>[0] & {
+    readonly excludedKeys?: ReadonlyArray<string>;
+  },
 ) {
-  const projectScopeKeys = resolveSidebarProjectScopeKeys(input).filter(
-    (key) => !input.groups.some((group) => group.projectKey === key && group.archived),
-  );
-  const projectGroups =
-    projectScopeKeys.length === 0
+  const isArchived = (key: string) =>
+    input.groups.some((group) => group.projectKey === key && group.archived);
+  const projectScopeKeys = resolveSidebarProjectScopeKeys(input).filter((key) => !isArchived(key));
+  const excludedProjectScopeKeys =
+    projectScopeKeys.length > 0
       ? []
-      : pickableProjectGroups(input.groups).filter((group) =>
-          projectScopeKeys.includes(group.projectKey),
-        );
+      : resolveSidebarProjectScopeKeys({
+          ...input,
+          keys: input.excludedKeys ?? [],
+        }).filter((key) => !isArchived(key));
+  const pickable = pickableProjectGroups(input.groups);
+  const projectGroups = pickable.filter((group) => projectScopeKeys.includes(group.projectKey));
+  const excludedProjectGroups = pickable.filter((group) =>
+    excludedProjectScopeKeys.includes(group.projectKey),
+  );
   const scopedProjectKeys =
-    projectGroups.length === 0
-      ? null
-      : new Set(
+    projectGroups.length > 0
+      ? new Set(
           projectGroups.flatMap((group) =>
             group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
           ),
-        );
-  return { projectScopeKeys, projectGroups, scopedProjectKeys };
+        )
+      : excludedProjectGroups.length > 0
+        ? new Set(
+            input.groups
+              .filter((group) => !excludedProjectScopeKeys.includes(group.projectKey))
+              .flatMap((group) =>
+                group.memberProjectRefs.map((ref) => `${ref.environmentId}:${ref.projectId}`),
+              ),
+          )
+        : null;
+  return {
+    projectScopeKeys,
+    excludedProjectScopeKeys,
+    projectGroups,
+    excludedProjectGroups,
+    scopedProjectKeys,
+  };
 }
 
 // Browser history, thread menus and pull-request actions can all ask for the same

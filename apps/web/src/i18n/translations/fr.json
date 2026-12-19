@@ -24070,5 +24070,10 @@
   "c92bbabf1eecd3d7": "Demandes d’accès à T3 Connect",
   "af82430ae1f4707a": "Afficher une notification lorsqu’une machine demande à rejoindre T3 Connect. Fermer la notification ou refuser la demande suspend les notifications pendant 24 heures.",
   "01a419e11bbdf6df": "Ajouter une machine",
-  "db97f5806fa2df30": "Nom déclaré"
+  "db97f5806fa2df30": "Nom déclaré",
+  "4dcdf184897c0901": "Aucun fil actif dans les projets affichés",
+  "4e609d098182f2c7": "Pas encore de fil dans les projets affichés",
+  "eac9c798b379d1f5": ["Projets (hors ", ["projects"], ")"],
+  "169f962baa0c0c4b": ["Inclure ", ["project"]],
+  "4fa0ac856250093b": ["Exclure ", ["project"]]
 }

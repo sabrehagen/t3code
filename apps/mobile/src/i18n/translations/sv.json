@@ -14607,5 +14607,11 @@
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
   "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
-  "69b9a667f6add019": ["Referens i ", ["source"]]
+  "69b9a667f6add019": ["Referens i ", ["source"]],
+  "a268eb8b0b26943e": "Exkludera projekt",
+  "6651a574c18f0763": "Exkludera projekt",
+  "ff8280eacfa49a7a": ["Alla utom ", ["project"]],
+  "c6c44ccbd9dac8f1": ["Exkluderar ", ["count"]],
+  "c33f0d65704b9b3d": "Inga trådar i visade projekt",
+  "2096bd46855f335e": "Ändra projektfiltret eller skapa en ny uppgift."
 }
