@@ -25477,5 +25477,10 @@
   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
   "d474542c17ada902": "Dodaj nadpisanie",
-  "8077d6efcae6cf94": "Wczytywanie zgłoszeń"
+  "8077d6efcae6cf94": "Wczytywanie zgłoszeń",
+  "4dcdf184897c0901": "Brak aktywnych wątków w wyświetlanych projektach",
+  "4e609d098182f2c7": "Nie ma jeszcze wątków w wyświetlanych projektach",
+  "eac9c798b379d1f5": ["Projekty (z wyłączeniem ", ["projects"], ")"],
+  "169f962baa0c0c4b": ["Uwzględnij ", ["project"]],
+  "4fa0ac856250093b": ["Wyklucz ", ["project"]]
 }

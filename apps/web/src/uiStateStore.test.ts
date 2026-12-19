@@ -18,6 +18,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectOrder: [],
     sidebarProjectScopeKeys: [],
     sidebarExcludedEnvironmentIds: [],
+    sidebarExcludedProjectScopeKeys: [],
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
@@ -92,8 +93,24 @@ describe("parsePersistedState", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
+      sidebarExcludedProjectScopeKeys: [],
       pullRequestMergeMethod: "merge",
     });
+  });
+
+  it("drops excluded project scope keys when included keys are present", () => {
+    const parsed = parsePersistedState({
+      sidebarProjectScopeKeys: ["env:/repo/a"],
+      sidebarExcludedProjectScopeKeys: ["env:/repo/b"],
+    });
+    expect(parsed.sidebarProjectScopeKeys).toEqual(["env:/repo/a"]);
+    expect(parsed.sidebarExcludedProjectScopeKeys).toEqual([]);
+
+    const excludedOnly = parsePersistedState({
+      sidebarExcludedProjectScopeKeys: ["env:/repo/b", "", "env:/repo/b"],
+    });
+    expect(excludedOnly.sidebarProjectScopeKeys).toEqual([]);
+    expect(excludedOnly.sidebarExcludedProjectScopeKeys).toEqual(["env:/repo/b"]);
   });
 });
 
@@ -192,6 +209,7 @@ describe("uiStateStore persistence", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
+      sidebarExcludedProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
       sidebarExcludedEnvironmentIds: ["studio"],
       pullRequestMergeMethod: "merge",

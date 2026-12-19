@@ -14546,5 +14546,11 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "a268eb8b0b26943e": "Excluir proyectos",
+  "6651a574c18f0763": "Excluir proyectos",
+  "ff8280eacfa49a7a": ["Todos excepto ", ["project"]],
+  "c6c44ccbd9dac8f1": ["Excluyendo ", ["count"]],
+  "c33f0d65704b9b3d": "No hay hilos en los proyectos mostrados",
+  "2096bd46855f335e": "Cambia el filtro de proyectos o crea una nueva tarea."
 }

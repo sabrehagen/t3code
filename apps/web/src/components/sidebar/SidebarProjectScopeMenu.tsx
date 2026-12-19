@@ -6,7 +6,15 @@ import type {
   ResolvedKeybindingsConfig,
 } from "@t3tools/contracts";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import {
+  CheckIcon,
+  EyeIcon,
+  EyeOffIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  ListFilterIcon,
+  SettingsIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -19,6 +27,7 @@ import {
 import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { shortcutLabelForCommand } from "~/keybindings";
+import { cn } from "~/lib/utils";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { textDirection } from "~/textDirection";
 import { SidebarEnvironmentFilter } from "./SidebarEnvironmentFilter";
@@ -50,15 +59,19 @@ function identityKey(value: string) {
 }
 
 function ProjectScopeRowIcon(props: {
-  readonly isSelected: boolean;
+  readonly state: "none" | "selected" | "excluded";
   readonly children: ReactNode;
 }) {
   return (
     <span className="relative flex shrink-0">
       {props.children}
-      {props.isSelected ? (
+      {props.state === "selected" ? (
         <span className="pointer-events-none absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-full bg-primary ring-2 ring-popover">
           <CheckIcon className="size-2 text-primary-foreground" strokeWidth={4} aria-hidden />
+        </span>
+      ) : props.state === "excluded" ? (
+        <span className="pointer-events-none absolute -right-1 -bottom-1 grid size-3.5 place-items-center rounded-full bg-muted ring-2 ring-popover">
+          <EyeOffIcon className="size-2.5 text-foreground/80" strokeWidth={2.5} aria-hidden />
         </span>
       ) : null}
     </span>
@@ -71,13 +84,16 @@ export interface SidebarProjectScopeMenuProps {
   readonly onChangeEnvironmentFilter: (next: ReadonlySet<EnvironmentId>) => void;
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
   readonly scopedProjectGroups: readonly SidebarProjectSnapshot[];
+  readonly excludedProjectGroups: readonly SidebarProjectSnapshot[];
   readonly projectScopeKeys: readonly string[];
+  readonly excludedProjectScopeKeys: readonly string[];
   readonly showProjectEnvironments: boolean;
   readonly primaryEnvironmentId: EnvironmentId | null;
   readonly environmentMachineById: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly onSetProjectScopeKeys: (keys: readonly string[]) => void;
   readonly onToggleProjectScopeKey: (key: string) => void;
+  readonly onToggleExcludedProjectScopeKey: (key: string) => void;
   readonly onOpenProjectSettings: (projectGroup: SidebarProjectSnapshot) => void;
   readonly onOpenAddProject: () => void;
 }
@@ -92,13 +108,16 @@ export function SidebarProjectScopeMenu({
   onChangeEnvironmentFilter,
   scopeGroups,
   scopedProjectGroups,
+  excludedProjectGroups,
   projectScopeKeys,
+  excludedProjectScopeKeys,
   showProjectEnvironments,
   primaryEnvironmentId,
   environmentMachineById,
   keybindings,
   onSetProjectScopeKeys,
   onToggleProjectScopeKey,
+  onToggleExcludedProjectScopeKey,
   onOpenProjectSettings,
   onOpenAddProject,
 }: SidebarProjectScopeMenuProps) {
@@ -125,7 +144,11 @@ export function SidebarProjectScopeMenu({
   const projectLabel =
     scopedProjectGroups.length > 0
       ? gt`Projects: ${{ projects: scopedProjectGroups.map((project) => project.displayName).join(", ") }}`
-      : gt`Projects`;
+      : excludedProjectGroups.length > 0
+        ? gt`Projects (excluding ${{
+            projects: excludedProjectGroups.map((project) => project.displayName).join(", "),
+          }})`
+        : gt`Projects`;
   const [menuState, dispatchMenu] = useReducer(reduceSidebarProjectScopeMenuState, {
     open: false,
     query: "",
@@ -155,15 +178,22 @@ export function SidebarProjectScopeMenu({
   const projectScopeKeySet: ReadonlySet<string> = hasPopupContent
     ? new Set(projectScopeKeys)
     : EMPTY_STRING_SET;
+  const excludedProjectScopeKeySet: ReadonlySet<string> = hasPopupContent
+    ? new Set(excludedProjectScopeKeys)
+    : EMPTY_STRING_SET;
 
   const selectedKey =
-    projectScopeKeys.length > 1
+    projectScopeKeys.length > 1 || excludedProjectScopeKeys.length > 0
       ? null
       : (orderedKeys.find((key) => key === (projectScopeKeys[0] ?? ALL_PROJECTS_SCOPE_VALUE)) ??
         ALL_PROJECTS_SCOPE_VALUE);
 
   const initialSelectedIndex =
-    hasPopupContent && projectScopeKeys.length > 0 ? orderedKeys.indexOf(projectScopeKeys[0]!) : -1;
+    hasPopupContent && projectScopeKeys.length > 0
+      ? orderedKeys.indexOf(projectScopeKeys[0]!)
+      : hasPopupContent && excludedProjectScopeKeys.length > 0
+        ? orderedKeys.indexOf(excludedProjectScopeKeys[0]!)
+        : -1;
 
   const normalizedQuery = hasPopupContent ? menuState.query.trim().normalize("NFC") : "";
   const filteredKeys: readonly string[] =
@@ -217,6 +247,7 @@ export function SidebarProjectScopeMenu({
 
   const listExtraData = {
     projectScopeKeys,
+    excludedProjectScopeKeys,
     showProjectEnvironments,
     primaryEnvironmentId,
     environmentMachineById,
@@ -257,13 +288,19 @@ export function SidebarProjectScopeMenu({
         if (
           key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
           key !== ALL_PROJECTS_SCOPE_VALUE &&
-          eventDetails.event instanceof MouseEvent &&
-          eventDetails.event.shiftKey
+          eventDetails.event instanceof MouseEvent
         ) {
-          // Canceling skips Base UI's commit, which would freeze the search query, and its close.
-          eventDetails.cancel();
-          onToggleProjectScopeKey(key);
-          return;
+          if (eventDetails.event.altKey) {
+            eventDetails.cancel();
+            onToggleExcludedProjectScopeKey(key);
+            return;
+          }
+          if (eventDetails.event.shiftKey) {
+            // Canceling skips Base UI's commit, which would freeze the search query, and its close.
+            eventDetails.cancel();
+            onToggleProjectScopeKey(key);
+            return;
+          }
         }
         commitKeySelection(key);
       }}
@@ -307,6 +344,41 @@ export function SidebarProjectScopeMenu({
               className="size-4"
             />
           </span>
+        ) : excludedProjectGroups.length > 0 ? (
+          <span className="relative flex shrink-0">
+            {excludedProjectGroups.length > 1 ? (
+              <span className="flex shrink-0 opacity-70">
+                {excludedProjectGroups.slice(0, 2).map((project, index) => (
+                  <span
+                    key={project.projectKey}
+                    className={
+                      index === 0
+                        ? "flex"
+                        : "-ml-1 flex rounded-[25%] bg-sidebar ring-2 ring-sidebar"
+                    }
+                  >
+                    <ProjectFavicon
+                      project={project}
+                      fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
+                      className="size-3.5"
+                    />
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <ProjectFavicon
+                project={excludedProjectGroups[0]!}
+                fallbackProjects={groupIconFallbacks(
+                  excludedProjectGroups[0]!.memberProjects,
+                  excludedProjectGroups[0]!,
+                )}
+                className="size-4 opacity-70"
+              />
+            )}
+            <span className="pointer-events-none absolute -right-1 -bottom-1 grid size-3.5 place-items-center rounded-full bg-muted ring-2 ring-sidebar">
+              <EyeOffIcon className="size-2.5 text-foreground/80" strokeWidth={2.5} aria-hidden />
+            </span>
+          </span>
         ) : (
           <ListFilterIcon className="size-4" />
         )}
@@ -348,7 +420,14 @@ export function SidebarProjectScopeMenu({
               toggleProjectGroupPin(project);
               return;
             }
-            if (event.ctrlKey || event.altKey || event.metaKey) return;
+            if (event.ctrlKey || event.metaKey) return;
+            if (event.altKey && !event.shiftKey && event.key === "Enter") {
+              if (!project) return;
+              event.preventDefault();
+              onToggleExcludedProjectScopeKey(project.projectKey);
+              return;
+            }
+            if (event.altKey) return;
             if (event.shiftKey && event.key === "Enter") {
               if (!project) return;
               event.preventDefault();
@@ -398,9 +477,10 @@ export function SidebarProjectScopeMenu({
               );
             }
             const project = projectGroupByScopeKey.get(key) ?? null;
+            const isExcluded = project !== null && excludedProjectScopeKeySet.has(key);
             const isSelected = project
               ? projectScopeKeySet.has(key)
-              : projectScopeKeys.length === 0;
+              : projectScopeKeys.length === 0 && excludedProjectScopeKeys.length === 0;
             return (
               <ComboboxItem
                 key={key}
@@ -410,18 +490,21 @@ export function SidebarProjectScopeMenu({
                 hideIndicator
                 value={key}
                 aria-selected={isSelected}
+                data-excluded={isExcluded ? "" : undefined}
                 // The icon badge marks selection; Base UI's single value would shade one row.
                 data-selected={undefined}
                 onContextMenu={(event) => {
                   if (project) handleProjectSettings(event, project);
                 }}
               >
-                <ProjectScopeRowIcon isSelected={isSelected}>
+                <ProjectScopeRowIcon
+                  state={isSelected ? "selected" : isExcluded ? "excluded" : "none"}
+                >
                   {project ? (
                     <ProjectFavicon
                       project={project}
                       fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
-                      className="size-4 shrink-0"
+                      className={cn("size-4 shrink-0", isExcluded && "opacity-60")}
                       defer
                     />
                   ) : (
@@ -429,7 +512,10 @@ export function SidebarProjectScopeMenu({
                   )}
                 </ProjectScopeRowIcon>
                 <span
-                  className="min-w-0 truncate text-sm"
+                  className={cn(
+                    "min-w-0 truncate text-sm",
+                    isExcluded && "text-muted-foreground line-through",
+                  )}
                   dir={project ? textDirection(label) : undefined}
                 >
                   {label}
@@ -454,19 +540,47 @@ export function SidebarProjectScopeMenu({
                       ) : null
                     }
                     settings={
-                      <Button
-                        size="icon-xs"
-                        variant="ghost-muted"
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        title={gt`Project settings for ${{ project: project.displayName }}`}
-                        onPointerDown={(event) => event.stopPropagation()}
-                        onClick={(event) => {
-                          handleProjectSettings(event, project);
-                        }}
-                      >
-                        <SettingsIcon className="size-3.5" />
-                      </Button>
+                      <>
+                        <Button
+                          size="icon-xs"
+                          variant="ghost-muted"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          title={
+                            isExcluded
+                              ? gt`Include ${{ project: project.displayName }}`
+                              : gt`Exclude ${{ project: project.displayName }}`
+                          }
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onPointerUp={(event) => event.stopPropagation()}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onMouseUp={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            onToggleExcludedProjectScopeKey(project.projectKey);
+                          }}
+                        >
+                          {isExcluded ? (
+                            <EyeIcon className="size-3.5" />
+                          ) : (
+                            <EyeOffIcon className="size-3.5" />
+                          )}
+                        </Button>
+                        <Button
+                          size="icon-xs"
+                          variant="ghost-muted"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          title={gt`Project settings for ${{ project: project.displayName }}`}
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            handleProjectSettings(event, project);
+                          }}
+                        >
+                          <SettingsIcon className="size-3.5" />
+                        </Button>
+                      </>
                     }
                   />
                 ) : (

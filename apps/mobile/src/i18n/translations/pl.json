@@ -15662,5 +15662,11 @@
   "1200e62a6d540c14": [["hop"], " · Nie sprawdzono"],
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
-  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
+  "a268eb8b0b26943e": "Wyklucz projekty",
+  "6651a574c18f0763": "Wyklucz projekty",
+  "ff8280eacfa49a7a": ["Wszystkie oprócz ", ["project"]],
+  "c6c44ccbd9dac8f1": ["Wykluczono ", ["count"]],
+  "c33f0d65704b9b3d": "Brak wątków w wyświetlanych projektach",
+  "2096bd46855f335e": "Zmień filtr projektów lub utwórz nowe zadanie."
 }

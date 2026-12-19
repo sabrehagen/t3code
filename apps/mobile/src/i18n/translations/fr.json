@@ -14591,5 +14591,11 @@
   "1200e62a6d540c14": [["hop"], " · Non vérifié"],
   "35191466396e93e0": ["+", ["percent"], " % maintenant"],
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
-  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
+  "a268eb8b0b26943e": "Exclure des projets",
+  "6651a574c18f0763": "Exclure des projets",
+  "ff8280eacfa49a7a": ["Tous sauf ", ["project"]],
+  "c6c44ccbd9dac8f1": [["count"], " exclus"],
+  "c33f0d65704b9b3d": "Aucun fil dans les projets affichés",
+  "2096bd46855f335e": "Modifiez le filtre de projet ou créez une nouvelle tâche."
 }

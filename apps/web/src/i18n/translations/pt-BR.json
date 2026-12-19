@@ -23783,5 +23783,10 @@
   "4b0d04596075e4c8": "Todos os repositórios usam a conta padrão. Adicione uma substituição para usar outro login em um proprietário ou repositório.",
   "1c62629150f90c20": "Todos os repositórios deste proprietário",
   "d474542c17ada902": "Adicionar substituição",
-  "8077d6efcae6cf94": "Carregando issues"
+  "8077d6efcae6cf94": "Carregando issues",
+  "4dcdf184897c0901": "Nenhuma thread ativa nos projetos exibidos",
+  "4e609d098182f2c7": "Ainda não há threads nos projetos exibidos",
+  "eac9c798b379d1f5": ["Projetos (excluindo ", ["projects"], ")"],
+  "169f962baa0c0c4b": ["Incluir ", ["project"]],
+  "4fa0ac856250093b": ["Excluir ", ["project"]]
 }

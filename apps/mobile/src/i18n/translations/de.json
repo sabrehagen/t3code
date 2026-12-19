@@ -14583,5 +14583,11 @@
   "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
-  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
+  "a268eb8b0b26943e": "Projekte ausschließen",
+  "6651a574c18f0763": "Projekte ausschließen",
+  "ff8280eacfa49a7a": ["Alle außer ", ["project"]],
+  "c6c44ccbd9dac8f1": [["count"], " ausgeschlossen"],
+  "c33f0d65704b9b3d": "Keine Threads in den angezeigten Projekten",
+  "2096bd46855f335e": "Ändere den Projektfilter oder erstelle eine neue Aufgabe."
 }

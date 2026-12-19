@@ -23774,5 +23774,10 @@
   "4b0d04596075e4c8": "Todos los repositorios usan la cuenta predeterminada. Añade una anulación para usar otro inicio de sesión en un propietario o repositorio.",
   "1c62629150f90c20": "Todos los repositorios de este propietario",
   "d474542c17ada902": "Añadir anulación",
-  "8077d6efcae6cf94": "Cargando issues"
+  "8077d6efcae6cf94": "Cargando issues",
+  "4dcdf184897c0901": "No hay hilos activos en los proyectos mostrados",
+  "4e609d098182f2c7": "Aún no hay hilos en los proyectos mostrados",
+  "eac9c798b379d1f5": ["Proyectos (excluyendo ", ["projects"], ")"],
+  "169f962baa0c0c4b": ["Incluir ", ["project"]],
+  "4fa0ac856250093b": ["Excluir ", ["project"]]
 }

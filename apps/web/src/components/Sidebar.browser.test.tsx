@@ -368,8 +368,15 @@ describe("sidebar render isolation", () => {
     __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarProjectSortOrder: "manual" });
 
     const previousScopeKeys = useUiStateStore.getState().sidebarProjectScopeKeys;
+    const previousExcludedScopeKeys = useUiStateStore.getState().sidebarExcludedProjectScopeKeys;
     useUiStateStore.getState().setSidebarProjectScopeKeys([]);
-    stack.defer(() => useUiStateStore.getState().setSidebarProjectScopeKeys(previousScopeKeys));
+    stack.defer(() => {
+      if (previousExcludedScopeKeys.length > 0) {
+        useUiStateStore.getState().setSidebarExcludedProjectScopeKeys(previousExcludedScopeKeys);
+      } else {
+        useUiStateStore.getState().setSidebarProjectScopeKeys(previousScopeKeys);
+      }
+    });
 
     const projects = Array.from({ length: 120 }, (_, index) =>
       project(`project-${String(index).padStart(3, "0")}`),
@@ -516,6 +523,72 @@ describe("sidebar render isolation", () => {
       ]),
     );
     await expect.element(reopenedSearch).toBeVisible();
+
+    // Alt-click switches to exclusion mode, keeps the menu open, and toggles excluded projects.
+    await userEvent.keyboard("{Alt>}");
+    await userEvent.click(page.getByRole("option", { name: "project-095" }));
+    await userEvent.click(page.getByRole("option", { name: "project-096" }));
+    await userEvent.keyboard("{/Alt}");
+    await vi.waitFor(() => {
+      expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([]);
+      expect(useUiStateStore.getState().sidebarExcludedProjectScopeKeys).toEqual([
+        "local:/projects/project-095",
+        "local:/projects/project-096",
+      ]);
+    });
+    await expect.element(reopenedSearch).toBeVisible();
+    expect(
+      screen.getByRole("combobox", { name: "Projects (excluding project-095, project-096)" }),
+    ).toBeInTheDocument();
+
+    // Alt-clicking an excluded project again removes it from the exclusion list.
+    await userEvent.keyboard("{Alt>}");
+    await userEvent.click(page.getByRole("option", { name: "project-095" }));
+    await userEvent.keyboard("{/Alt}");
+    await vi.waitFor(() =>
+      expect(useUiStateStore.getState().sidebarExcludedProjectScopeKeys).toEqual([
+        "local:/projects/project-096",
+      ]),
+    );
+
+    // Clicking the row's eye-off button also toggles exclusion while keeping the menu open.
+    const exclude095Button = document.querySelector<HTMLButtonElement>(
+      'button[title="Exclude project-095"]',
+    );
+    expect(exclude095Button).not.toBeNull();
+    exclude095Button!.click();
+    await vi.waitFor(() =>
+      expect(useUiStateStore.getState().sidebarExcludedProjectScopeKeys).toEqual([
+        "local:/projects/project-096",
+        "local:/projects/project-095",
+      ]),
+    );
+    const include095Button = document.querySelector<HTMLButtonElement>(
+      'button[title="Include project-095"]',
+    );
+    expect(include095Button).not.toBeNull();
+    include095Button!.click();
+    await vi.waitFor(() =>
+      expect(useUiStateStore.getState().sidebarExcludedProjectScopeKeys).toEqual([
+        "local:/projects/project-096",
+      ]),
+    );
+
+    // Excluding the project that owns the listed threads hides them until cleared.
+    await userEvent.type(reopenedSearch, "project-000");
+    await expect.element(page.getByRole("option", { name: "project-000" })).toBeVisible();
+    await userEvent.keyboard("{Alt>}{Enter}{/Alt}");
+    await vi.waitFor(() =>
+      expect(useUiStateStore.getState().sidebarExcludedProjectScopeKeys).toEqual([
+        "local:/projects/project-096",
+        "local:/projects/project-000",
+      ]),
+    );
+    await expect.element(screen.getByText("Thread 3")).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Show all projects" }));
+    await expect.element(screen.getByText("Thread 3").first()).toBeInTheDocument();
+    expect(useUiStateStore.getState().sidebarExcludedProjectScopeKeys).toEqual([]);
   });
 
   it("only re-renders affected thread rows when switching threads", async () => {

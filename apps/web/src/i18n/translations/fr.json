@@ -23882,5 +23882,10 @@
   "4b0d04596075e4c8": "Chaque dépôt utilise le compte par défaut. Ajoutez un remplacement pour utiliser un autre identifiant pour un propriétaire ou un dépôt.",
   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
   "d474542c17ada902": "Ajouter un remplacement",
-  "8077d6efcae6cf94": "Chargement des tickets"
+  "8077d6efcae6cf94": "Chargement des tickets",
+  "4dcdf184897c0901": "Aucun fil actif dans les projets affichés",
+  "4e609d098182f2c7": "Pas encore de fil dans les projets affichés",
+  "eac9c798b379d1f5": ["Projets (hors ", ["projects"], ")"],
+  "169f962baa0c0c4b": ["Inclure ", ["project"]],
+  "4fa0ac856250093b": ["Exclure ", ["project"]]
 }

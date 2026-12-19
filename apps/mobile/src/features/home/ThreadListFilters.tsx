@@ -15,8 +15,10 @@ export function ThreadListFilters(props: {
   readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
+  readonly excludedProjectKeys?: ReadonlyArray<string>;
   readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
   readonly onProjectChange: (projectKey: string | null) => void;
+  readonly onToggleExcludedProject?: (projectKey: string) => void;
   readonly selectionActive?: boolean;
   readonly onToggleSelectionMode?: () => void;
   /** List padding the scroller bleeds through so pills start where row content does. */
@@ -30,6 +32,17 @@ export function ThreadListFilters(props: {
   const selectedProject = props.projects.find(
     (project) => project.key === props.selectedProjectKey,
   );
+  const excludedProjectKeySet = new Set(props.excludedProjectKeys ?? []);
+  const excludedProjects = props.projects.filter((project) =>
+    excludedProjectKeySet.has(project.key),
+  );
+  const projectLabel =
+    selectedProject?.label ??
+    (excludedProjects.length === 1
+      ? gt`All except ${{ project: excludedProjects[0]!.label }}`
+      : excludedProjects.length > 1
+        ? gt`Excluding ${{ count: excludedProjects.length }}`
+        : gt`All projects`);
   return (
     <ScrollView
       horizontal
@@ -69,24 +82,50 @@ export function ThreadListFilters(props: {
         }}
       />
       <ListFilterMenu
-        label={selectedProject?.label ?? gt`All projects`}
+        label={projectLabel}
+        selectionIcon={excludedProjects.length > 0 ? "eye.slash" : undefined}
         accessibilityLabel={gt`Filter threads by project`}
-        active={selectedProject !== undefined}
+        active={selectedProject !== undefined || excludedProjects.length > 0}
         actions={[
           {
             id: "all",
             title: gt`All projects`,
-            state: props.selectedProjectKey === null ? "on" : "off",
+            state:
+              props.selectedProjectKey === null && excludedProjects.length === 0 ? "on" : "off",
           },
           ...props.projects.map((project) => ({
             id: JSON.stringify(project.key),
             title: project.label,
             state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
           })),
+          ...(props.projects.length > 0 && props.onToggleExcludedProject
+            ? [
+                {
+                  id: "exclude-projects",
+                  title: gt`Exclude projects`,
+                  image: "eye.slash",
+                  subactions: props.projects.map((project) => {
+                    const excluded = excludedProjectKeySet.has(project.key);
+                    return {
+                      id: `exclude:${JSON.stringify(project.key)}`,
+                      title: project.label,
+                      ...(excluded ? { image: "eye.slash" } : {}),
+                      state: excluded ? ("on" as const) : ("off" as const),
+                    };
+                  }),
+                },
+              ]
+            : []),
         ]}
         onSelect={(id) => {
           if (id === "all") props.onProjectChange(null);
-          else {
+          else if (id.startsWith("exclude:")) {
+            const targetId = id.slice("exclude:".length);
+            const project = props.projects.find(
+              (candidate) => JSON.stringify(candidate.key) === targetId,
+            );
+            if (project) props.onToggleExcludedProject?.(project.key);
+          } else {
             const project = props.projects.find(
               (candidate) => JSON.stringify(candidate.key) === id,
             );
@@ -94,7 +133,9 @@ export function ThreadListFilters(props: {
           }
         }}
       />
-      {props.selectedEnvironmentId !== null || props.selectedProjectKey !== null ? (
+      {props.selectedEnvironmentId !== null ||
+      props.selectedProjectKey !== null ||
+      excludedProjects.length > 0 ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Reset thread filters`}

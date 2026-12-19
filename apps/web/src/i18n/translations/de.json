@@ -23845,5 +23845,10 @@
   "4b0d04596075e4c8": "Jedes Repository verwendet das Standardkonto. Füge eine Überschreibung hinzu, um für einen Besitzer oder ein Repository eine andere Anmeldung zu verwenden.",
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
   "d474542c17ada902": "Überschreibung hinzufügen",
-  "8077d6efcae6cf94": "Issues werden geladen"
+  "8077d6efcae6cf94": "Issues werden geladen",
+  "4dcdf184897c0901": "Keine aktiven Threads in den angezeigten Projekten",
+  "4e609d098182f2c7": "Noch keine Threads in den angezeigten Projekten",
+  "eac9c798b379d1f5": ["Projekte (außer ", ["projects"], ")"],
+  "169f962baa0c0c4b": [["project"], " einschließen"],
+  "4fa0ac856250093b": [["project"], " ausschließen"]
 }

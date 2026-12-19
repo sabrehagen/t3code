@@ -228,8 +228,10 @@ function setup() {
   state.mode = "notifications";
   state.inApp = false;
   state.settingsListeners.clear();
-  useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
-  stack.defer(() => useUiStateStore.setState({ sidebarProjectScopeKeys: [] }));
+  useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedProjectScopeKeys: [] });
+  stack.defer(() =>
+    useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedProjectScopeKeys: [] }),
+  );
   registry.set(environmentIdsAtom, ["one", "two"]);
   registry.set(noRequestsAtom, new Map());
   state.shells.set("one", shell());
@@ -517,6 +519,17 @@ it("follows this tab's project filter without replaying suppressed alerts", asyn
   useUiStateStore.setState({ sidebarProjectScopeKeys: ["one:/repo/other"] });
   expect(TestNotification.sent[0]!.close).toHaveBeenCalled();
   expect(state.badge).toHaveBeenLastCalledWith(0);
+
+  useUiStateStore.setState({
+    sidebarProjectScopeKeys: [],
+    sidebarExcludedProjectScopeKeys: ["one:/repo/project"],
+  });
+  state.shells.set(
+    "one",
+    shell({ latestTurn: { turnId: "excluded", state: "running", completedAt: null } }),
+  );
+  state.shells.set("one", completed("excluded", "2026-09-13T07:00:09.000Z"));
+  expect(titles()).toEqual(["Thread completed"]);
 });
 
 it("notifies like the sidebar when the filtered project has not loaded", async () => {

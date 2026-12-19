@@ -5,7 +5,11 @@ import type {
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildHomeProjectScopes } from "./homeThreadList";
+import {
+  buildHomeProjectScopes,
+  resolveHomeExcludedProjectScopes,
+  resolveHomeProjectFilterRefs,
+} from "./homeThreadList";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import { buildThreadListItems } from "../threads/threadList";
 
@@ -143,5 +147,47 @@ describe("home project scopes", () => {
         projectGroupingMode: "repository",
       }),
     ).toHaveLength(2);
+  });
+
+  it("resolves excluded project scopes and hides their threads", () => {
+    const environmentId = EnvironmentId.make("environment-1");
+    const projects = ["alpha", "beta", "gamma"].map((name) =>
+      makeProject({
+        environmentId,
+        id: ProjectId.make(`project-${name}`),
+        title: name,
+      }),
+    );
+    const threads = projects.map((project) =>
+      makeThread({
+        environmentId,
+        projectId: project.id,
+        id: ThreadId.make(`thread-${project.title}`),
+        title: project.title,
+      }),
+    );
+    const scopes = buildHomeProjectScopes({
+      projects,
+      environmentId: null,
+      projectGroupingMode: "separate",
+    });
+    const excluded = resolveHomeExcludedProjectScopes(scopes, projects, {
+      excludedProjectKeys: [scopes[0]!.key, scopes[1]!.key],
+      projectGroupingMode: "separate",
+    });
+    const projectRefs = resolveHomeProjectFilterRefs({
+      projectScopes: scopes,
+      filterScope: null,
+      excludedScopes: excluded,
+    });
+    expect(
+      buildThreadListItems({
+        threads,
+        environmentId: null,
+        projectRefs,
+        searchQuery: "",
+        now: "2026-06-01T00:00:00.000Z",
+      }).items.map((item) => item.thread.id),
+    ).toEqual([threads[2]!.id]);
   });
 });

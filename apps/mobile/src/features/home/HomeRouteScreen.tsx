@@ -39,6 +39,7 @@ import {
 } from "./home-route-visibility";
 import {
   buildHomeProjectScopes,
+  resolveHomeExcludedProjectScopes,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
 } from "./homeThreadList";
@@ -150,6 +151,7 @@ export function HomeRouteScreen() {
     options: listOptions,
     setSelectedEnvironmentId,
     setSelectedProjectKey,
+    toggleExcludedProjectKey,
   } = useHomeListOptions(availableEnvironmentIds);
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
   const projectScopes = useMemo(
@@ -181,7 +183,19 @@ export function HomeRouteScreen() {
   );
   const selectedProjectKey =
     resolveHomeProjectFilterScope(projectScopes, projects, listOptions)?.key ?? null;
-  const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${searchQuery.trim()}`;
+  const excludedProjectKeys =
+    selectedProjectKey !== null
+      ? []
+      : resolveHomeExcludedProjectScopes(projectScopes, projects, listOptions).map(
+          (scope) => scope.key,
+        );
+  const projectFilterKey =
+    selectedProjectKey !== null
+      ? selectedProjectKey
+      : excludedProjectKeys.length > 0
+        ? `exclude:${excludedProjectKeys.join(",")}`
+        : "all";
+  const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${projectFilterKey}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
   const resetSelection = lastSelectionResetKey !== selectionResetKey;
   if (resetSelection) {
@@ -216,15 +230,20 @@ export function HomeRouteScreen() {
           accessibilityLabel: gt`Search threads`,
         }}
         filter={{
-          customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
+          customized:
+            selectedEnvironmentId !== null ||
+            selectedProjectKey !== null ||
+            excludedProjectKeys.length > 0,
           items: buildHomeListFilterMenuItems(
             {
               environments,
               projects: projectFilterOptions,
               selectedEnvironmentId,
               selectedProjectKey,
+              excludedProjectKeys,
               onEnvironmentChange: setSelectedEnvironmentId,
               onProjectChange: setSelectedProjectKey,
+              onToggleExcludedProject: toggleExcludedProjectKey,
               ...(hasSelectableThreads && !effectiveSelection.active
                 ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
                 : {}),
@@ -253,6 +272,7 @@ export function HomeRouteScreen() {
         onRegenerateThreadTitle={regenerateThreadTitle}
         onEnvironmentChange={setSelectedEnvironmentId}
         onProjectChange={setSelectedProjectKey}
+        onToggleExcludedProject={toggleExcludedProjectKey}
         onOpenSettings={() => selectTab("settings")}
         onOpenThread={selectThreadRoute}
         onSearchQueryChange={setSearchQuery}
@@ -281,6 +301,7 @@ export function HomeRouteScreen() {
         searchQuery={searchQuery}
         selectedEnvironmentId={selectedEnvironmentId}
         selectedProjectKey={selectedProjectKey}
+        excludedProjectKeys={excludedProjectKeys}
         selection={effectiveSelection}
         threads={threads}
         visible={visible}
