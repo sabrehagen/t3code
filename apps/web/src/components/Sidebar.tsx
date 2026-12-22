@@ -1029,7 +1029,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups(excludedEnvironmentIds);
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const { isMobile, setOpen, setOpenMobile } = useSidebarMobile();
   const composerRef = useComposerHandleContext();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
@@ -1818,6 +1818,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const clearThreadSearch = () => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
     changeThreadSearch("");
+  };
+  const focusThreadSearch = () => {
+    const focusInput = () => {
+      const target = threadSearchInputRef.current;
+      if (!target) return;
+      target.focus();
+      target.select();
+    };
+    if (isMobile) {
+      setOpenMobile(true);
+      requestAnimationFrame(focusInput);
+      return;
+    }
+    if (threadSearchInputRef.current?.closest('[data-slot="sidebar"][inert]')) {
+      setOpen(true);
+      requestAnimationFrame(focusInput);
+      return;
+    }
+    focusInput();
   };
   const selectThreadSearchResult = useStableCallback((thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
@@ -3703,21 +3722,38 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       handleThreadContextMenu(threadRef, position, source, true),
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for sidebar search and thread navigation shortcuts
   useEffect(() => {
     const onWindowKeyDown = (event: KeyboardEvent, capture: boolean) => {
       if (event.defaultPrevented || event.repeat || isCommandPaletteOpen() || isModelPickerOpen()) {
         return;
       }
+      if (event.isComposing || event.keyCode === 229) return;
       if (isInsideKeybindingCapture(event.target)) return;
       const command = resolveShortcutCommand(event, keybindings, {
         platform: navigator.platform,
         matchCommand: (candidate) =>
           capture
-            ? threadTraversalDirectionFromCommand(candidate) !== null
+            ? candidate === "sidebar.search" ||
+              candidate === "sidebar.clearSearch" ||
+              threadTraversalDirectionFromCommand(candidate) !== null
             : threadJumpIndexFromCommand(candidate) !== null,
         readContext: () => threadShortcutContext(shortcutPanelRef),
       });
+      if (capture && (command === "sidebar.search" || command === "sidebar.clearSearch")) {
+        if (blockConfirmationShortcut(event)) return;
+        if (command === "sidebar.search") {
+          event.preventDefault();
+          event.stopPropagation();
+          focusThreadSearch();
+          return;
+        }
+        if (threadSearchQuery.length === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        clearThreadSearch();
+        return;
+      }
       const navigateToRowKey = (targetRowKey: string | null) => {
         if (!targetRowKey) return false;
         const targetDraftId = draftIdByRowKey.get(targetRowKey);
@@ -3758,7 +3794,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       window.removeEventListener("keydown", onBubbleKeyDown);
     };
   }, [
+    clearThreadSearch,
     draftIdByRowKey,
+    focusThreadSearch,
     keybindings,
     navigateToDraft,
     navigateToThread,
@@ -3766,6 +3804,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeRowKey,
     shortcutPanelRef,
     threadByKey,
+    threadSearchQuery,
   ]);
 
   const showJumpHints = useThreadJumpHintsVisible(keybindings, shortcutPanelRef);
