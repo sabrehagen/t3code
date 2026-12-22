@@ -68,6 +68,8 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "chat.find",
   "preview.find",
   "sidebar.toggle",
+  "sidebar.search",
+  "sidebar.clearSearch",
   "rightPanel.toggle",
   "rightPanel.toggleMaximized",
   "threadPanel.toggle",

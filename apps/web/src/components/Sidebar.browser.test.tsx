@@ -61,7 +61,7 @@ import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
-import { SidebarProvider } from "./ui/sidebar";
+import { Sidebar as UiSidebar, SidebarProvider } from "./ui/sidebar";
 
 vi.mock(import("../state/olderSettledShelf"), async (original) => {
   const actual = await original();
@@ -87,6 +87,8 @@ vi.mock(import("../state/server"), async (original) => {
     { key: "mod+1", command: "thread.jump.1" },
     { key: "mod+2", command: "thread.jump.2" },
     { key: "mod+shift+[", command: "thread.previous" },
+    { key: "ctrl+alt+f", command: "sidebar.search" },
+    { key: "ctrl+alt+x", command: "sidebar.clearSearch" },
   ]);
   return { ...(await original()), primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -1777,5 +1779,122 @@ describe("sidebar thread project name", () => {
     await expect
       .element(screen.getByRole("button", { name: "Thread 0, storefront" }))
       .toBeInTheDocument();
+  });
+});
+
+describe("sidebar search keybindings", () => {
+  it("focuses and selects thread search globally, expanding a collapsed sidebar", async () => {
+    await page.viewport(1280, 800);
+    const demo = project("demo");
+    vi.mocked(useProjects).mockReturnValue([demo]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      { ...threadShell(demo.id, 0), title: "Alpha thread" },
+      { ...threadShell(demo.id, 1), title: "Beta thread" },
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+
+    await using screen = await render(
+      <SidebarProvider defaultOpen={false}>
+        <UiSidebar>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </UiSidebar>
+        <input aria-label="Outside composer" />
+      </SidebarProvider>,
+    );
+
+    const outside = screen
+      .getByRole("textbox", { name: "Outside composer" })
+      .element() as HTMLInputElement;
+    const sidebarSlot = document.querySelector('[data-slot="sidebar"]');
+    expect(sidebarSlot?.hasAttribute("inert")).toBe(true);
+
+    outside.focus();
+    const event = new KeyboardEvent("keydown", {
+      key: "f",
+      code: "KeyF",
+      ctrlKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    outside.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    await expect.poll(() => sidebarSlot?.hasAttribute("inert")).toBe(false);
+    const searchInput = screen
+      .getByRole("combobox", { name: "Search threads" })
+      .element() as HTMLInputElement;
+    await expect.poll(() => document.activeElement).toBe(searchInput);
+
+    await userEvent.type(searchInput, "Alpha");
+    outside.focus();
+    const refocusEvent = new KeyboardEvent("keydown", {
+      key: "f",
+      code: "KeyF",
+      ctrlKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    outside.dispatchEvent(refocusEvent);
+
+    expect(document.activeElement).toBe(searchInput);
+    expect(searchInput.selectionStart).toBe(0);
+    expect(searchInput.selectionEnd).toBe("Alpha".length);
+  });
+
+  it("clears thread search globally from outside focus and does not consume when empty", async () => {
+    const demo = project("demo");
+    vi.mocked(useProjects).mockReturnValue([demo]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      { ...threadShell(demo.id, 0), title: "Alpha thread" },
+      { ...threadShell(demo.id, 1), title: "Beta thread" },
+    ]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        <input aria-label="Outside composer" />
+      </SidebarProvider>,
+    );
+
+    const searchInput = screen
+      .getByRole("combobox", { name: "Search threads" })
+      .element() as HTMLInputElement;
+    const outside = screen
+      .getByRole("textbox", { name: "Outside composer" })
+      .element() as HTMLInputElement;
+
+    await userEvent.type(searchInput, "Alpha");
+    await expect.element(screen.getByText("Alpha thread")).toBeVisible();
+    await expect.element(screen.getByText("Beta thread")).not.toBeInTheDocument();
+
+    outside.focus();
+    const clearEvent = new KeyboardEvent("keydown", {
+      key: "x",
+      code: "KeyX",
+      ctrlKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    outside.dispatchEvent(clearEvent);
+
+    expect(clearEvent.defaultPrevented).toBe(true);
+    await expect.poll(() => searchInput.value).toBe("");
+    await expect.element(screen.getByText("Beta thread")).toBeVisible();
+    expect(document.activeElement).toBe(outside);
+
+    const emptyEvent = new KeyboardEvent("keydown", {
+      key: "x",
+      code: "KeyX",
+      ctrlKey: true,
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    outside.dispatchEvent(emptyEvent);
+    expect(emptyEvent.defaultPrevented).toBe(false);
   });
 });
