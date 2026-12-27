@@ -5,8 +5,8 @@ name: Fork desktop release (deb)
 # workflow builds the desktop .deb on standard GitHub-hosted runners and
 # publishes it to a GitHub Release of this fork, triggered by a v*.*.* tag,
 # a push to main, or manually. It never runs on the upstream repository.
-# Titles say "T3 Code" without an unofficial marker: these releases are only
-# for this fork's own installs.
+# Release titles keep the "unofficial" marker TRADEMARK.md asks public
+# fork builds to carry.
 
 on:
   push:
@@ -175,13 +175,13 @@ jobs:
           set -euo pipefail
           if [ "$MAKE_LATEST" = "true" ]; then
             latest_flag="--latest"
-            title="T3 Code $VERSION"
-            notes="Desktop build of tag $TAG from $REPO."
+            title="Unofficial T3 Code $VERSION"
+            notes="Unofficial desktop build of tag $TAG from $REPO."
           else
             # --latest=false is accepted but the API still marked the existing "Latest" anyway.
             latest_flag=""
-            title="T3 Code $VERSION (main ${SHA:0:7})"
-            notes="Desktop build of main at ${SHA:0:7}. Install the .deb below with: sudo apt install ./T3-Code_*.deb"
+            title="Unofficial T3 Code $VERSION (main ${SHA:0:7})"
+            notes="Unofficial desktop build of main at ${SHA:0:7}. Install the .deb below with: sudo apt install ./T3-Code_*.deb"
           fi
           gh release create "$TAG" fork-release/*.deb \
             --repo "$REPO" \
