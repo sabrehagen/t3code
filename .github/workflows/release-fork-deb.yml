@@ -80,6 +80,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
+      # Same packages the upstream release-desktop.yml installs for Linux builds;
+      # the artifact script's preflight refuses to build without them.
+      - name: Install Linux build packages
+        run: |
+          packages=(libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick)
+          if ! command -v patchelf; then packages+=(patchelf); fi
+          sudo find /etc/apt/sources.list.d -name ubuntu.sources \
+            -exec sed -i 's/^Components: .*/Components: main universe/' {} +
+          sudo apt-get update -o Acquire::Languages=none \
+            -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+            -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
+          sudo apt-get install -y "${packages[@]}"
+
       - name: Setup Vite+ and dependencies
         uses: ./.github/actions/setup-ci-deps
 
