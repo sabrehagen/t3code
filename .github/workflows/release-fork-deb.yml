@@ -176,7 +176,8 @@ jobs:
             title="T3 Code $VERSION"
             notes="Unofficial desktop build of tag $TAG from $REPO."
           else
-            latest_flag="--latest=false"
+            # --latest=false is accepted but the API still marked the existing "Latest" anyway.
+            latest_flag=""
             title="Unofficial main build $VERSION"
             notes="Unofficial desktop build of main at ${SHA:0:7}, built from $REPO. Install the .deb below with: sudo apt install ./T3-Code_*.deb"
           fi
