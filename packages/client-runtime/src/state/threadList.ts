@@ -32,6 +32,7 @@ import {
   sortSettledThreads,
   type SettledThreadTimestampInput,
 } from "./threadSort.ts";
+import { isThreadAwaitingView, type ThreadAwaitingViewInput } from "./threadStatus.ts";
 
 export const THREAD_LIST_SETTLED_INITIAL_COUNT = 10;
 export const THREAD_LIST_SETTLED_PAGE_COUNT = 25;
@@ -352,6 +353,147 @@ function pushToSection<T>(
       settled.push(thread);
       break;
   }
+}
+
+export type ActiveSplitThread = ThreadAwaitingViewInput &
+  Pick<EnvironmentThreadShell, "environmentId" | "id" | "group">;
+
+export interface HeldAboveWorkingState {
+  readonly routeKey: string | null;
+  readonly heldKey: string | null;
+}
+
+function activeThreadKey(thread: Pick<EnvironmentThreadShell, "environmentId" | "id">): string {
+  return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+}
+
+function isRowAwaitingView<T extends ActiveSplitThread>(
+  thread: T,
+  options: {
+    readonly now: string;
+    readonly resolveLastVisitedAt?: ((thread: T) => string | null | undefined) | undefined;
+  },
+): boolean {
+  if (options.resolveLastVisitedAt === undefined) {
+    return isThreadAwaitingView(thread, { now: options.now });
+  }
+  const lastVisitedAt = options.resolveLastVisitedAt(thread);
+  return lastVisitedAt === thread.lastVisitedAt
+    ? isThreadAwaitingView(thread, { now: options.now })
+    : isThreadAwaitingView({ ...thread, lastVisitedAt }, { now: options.now });
+}
+
+function isThreadKeyAwaitingView<T extends ActiveSplitThread>(
+  activeThreads: readonly T[],
+  threadKey: string,
+  options: {
+    readonly now: string;
+    readonly resolveLastVisitedAt?: ((thread: T) => string | null | undefined) | undefined;
+  },
+): boolean {
+  const target = activeThreads.find((thread) => activeThreadKey(thread) === threadKey);
+  if (target === undefined) return false;
+  if (isRowAwaitingView(target, options)) return true;
+  if (target.group == null) return false;
+  const groupId = target.group.id;
+  return activeThreads.some(
+    (thread) => thread.group?.id === groupId && isRowAwaitingView(thread, options),
+  );
+}
+
+/** Active-section subset of raw thread shells for callers that have not partitioned yet. */
+export function filterActiveSplitCandidates<T extends PartitionableThread>(
+  threads: readonly T[],
+  options: {
+    readonly now: string;
+    readonly workingShelfEnabled: boolean;
+    readonly isWorking?: ((thread: T) => boolean) | undefined;
+    readonly queuedThreadKeys?: ReadonlySet<string> | undefined;
+  },
+): T[] {
+  const checkWorking = options.isWorking ?? isThreadWorking;
+  return threads.filter((thread) => {
+    if (thread.archivedAt !== null || thread.pinnedAt != null) return false;
+    const key = activeThreadKey(thread);
+    if (thread.settledOverride === "settled" && options.queuedThreadKeys?.has(key) !== true) {
+      return false;
+    }
+    if (effectiveSnoozed(thread, { now: options.now })) return false;
+    if (options.workingShelfEnabled && !thread.group && checkWorking(thread)) return false;
+    return true;
+  });
+}
+
+/** Keeps an opened unread thread above Working until navigation or until it leaves Active. */
+export function resolveNextHeldAboveWorking<T extends ActiveSplitThread>(input: {
+  readonly current: HeldAboveWorkingState;
+  readonly routeKey: string | null;
+  readonly workingShelfEnabled: boolean;
+  readonly activeThreads: readonly T[];
+  readonly now: string;
+  readonly resolveLastVisitedAt?: ((thread: T) => string | null | undefined) | undefined;
+}): HeldAboveWorkingState {
+  if (!input.workingShelfEnabled || input.routeKey === null) {
+    return input.current.routeKey === input.routeKey && input.current.heldKey === null
+      ? input.current
+      : { routeKey: input.routeKey, heldKey: null };
+  }
+  if (input.current.routeKey !== input.routeKey) {
+    const awaiting = isThreadKeyAwaitingView(input.activeThreads, input.routeKey, {
+      now: input.now,
+      resolveLastVisitedAt: input.resolveLastVisitedAt,
+    });
+    return { routeKey: input.routeKey, heldKey: awaiting ? input.routeKey : null };
+  }
+  if (
+    input.current.heldKey !== null &&
+    !input.activeThreads.some((thread) => activeThreadKey(thread) === input.current.heldKey)
+  ) {
+    return { routeKey: input.routeKey, heldKey: null };
+  }
+  return input.current;
+}
+
+/**
+ * Splits Active threads into those waiting to be viewed (above Working) and those already viewed
+ * (below Working), preserving relative order and never splitting a thread group across Working.
+ */
+export function splitActiveThreadsAroundWorking<T extends ActiveSplitThread>(
+  activeThreads: readonly T[],
+  options: {
+    readonly now: string;
+    readonly resolveLastVisitedAt?: ((thread: T) => string | null | undefined) | undefined;
+    readonly heldAboveWorkingKey?: string | null | undefined;
+  },
+): {
+  readonly attentionThreads: readonly T[];
+  readonly viewedThreads: readonly T[];
+} {
+  if (activeThreads.length === 0) {
+    return { attentionThreads: EMPTY_THREADS, viewedThreads: EMPTY_THREADS };
+  }
+  const heldKey = options.heldAboveWorkingKey ?? null;
+  const directAbove = new Set<T>();
+  const groupsAbove = new Set<string>();
+  for (const thread of activeThreads) {
+    if (
+      (heldKey !== null && activeThreadKey(thread) === heldKey) ||
+      isRowAwaitingView(thread, options)
+    ) {
+      directAbove.add(thread);
+      if (thread.group != null) groupsAbove.add(thread.group.id);
+    }
+  }
+  const attentionThreads: T[] = [];
+  const viewedThreads: T[] = [];
+  for (const thread of activeThreads) {
+    if (directAbove.has(thread) || (thread.group != null && groupsAbove.has(thread.group.id))) {
+      attentionThreads.push(thread);
+    } else {
+      viewedThreads.push(thread);
+    }
+  }
+  return { attentionThreads, viewedThreads };
 }
 
 function routeThreadOnly<T extends Pick<EnvironmentThreadShell, "environmentId" | "id">>(

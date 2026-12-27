@@ -24,14 +24,15 @@ function offsetBy(y: number) {
 }
 type Row = Exclude<SidebarListItem, { kind: "marker" }>;
 type Layout = Parameters<SortingStrategy>[0];
+const isBottomShelfHeader = (item: SidebarListItem | undefined) =>
+  item?.kind === "marker" && (item.marker === "snoozed-header" || item.marker === "settled-header");
+
 const isShelfHeader = (item: SidebarListItem | undefined) =>
-  item?.kind === "marker" &&
-  (item.marker === "working-header" ||
-    item.marker === "snoozed-header" ||
-    item.marker === "settled-header");
+  isBottomShelfHeader(item) || (item?.kind === "marker" && item.marker === "working-header");
 
 const endsSection = (item: SidebarListItem) =>
-  item.kind === "marker" && (item.marker === "pinned-divider" || isShelfHeader(item));
+  item.kind === "marker" &&
+  (item.marker === "pinned-divider" || item.marker === "working-end" || isShelfHeader(item));
 
 /**
  * The row a dragged group is over. A heading and its member rows move as one block, which can be
@@ -113,7 +114,7 @@ export function createSidebarCollisionDetection(
   const { items, activationY } = options;
   const dividerId = sidebarMarkerId("pinned-divider");
   const divider = items?.findIndex((item) => sidebarListItemId(item) === dividerId) ?? -1;
-  const shelf = items?.findIndex(isShelfHeader) ?? -1;
+  const shelf = items?.findIndex(isBottomShelfHeader) ?? -1;
   const shelfId = items && shelf >= 0 ? sidebarListItemId(items[shelf]!) : null;
   const settledId = sidebarMarkerId("settled-header");
   let previousY = activationY;
@@ -161,6 +162,7 @@ export function createSidebarCollisionDetection(
         let distance = Infinity;
         for (let i = from; i < to; i++) {
           const id = sidebarListItemId(items[i]!);
+          if (id !== active.id && !valid(id)) continue;
           const rect = rects.get(id);
           if (!rect) continue;
           const next = Math.abs(rect.top + rect.height / 2 - y);
@@ -225,6 +227,14 @@ export function createSidebarSortingStrategy(input: {
       snoozed: [],
       settled: [],
     };
+    const workingEndIndex = items.findIndex(
+      (item) => item.kind === "marker" && item.marker === "working-end",
+    );
+    const hasWorkingHeader = items.some(
+      (item) => item.kind === "marker" && item.marker === "working-header",
+    );
+    const activeBeforeWorking: Row[] = [];
+    const activeAfterWorking: Row[] = [];
     let cardHeight = input.cardHeight;
     let slimHeight = input.slimHeight;
     let headerScale: number | undefined;
@@ -257,13 +267,24 @@ export function createSidebarSortingStrategy(input: {
             other.group === item.group &&
             other.section === item.section,
         );
-      if (!block.includes(item) && !emptied) groups[item.section].push(item);
+      if (!block.includes(item) && !emptied) {
+        groups[item.section].push(item);
+        if (item.section === "active" && hasWorkingHeader) {
+          if (workingEndIndex >= 0 && index > workingEndIndex) activeAfterWorking.push(item);
+          else activeBeforeWorking.push(item);
+        }
+      }
     }
     const scale =
       slimHeight !== undefined ? slimHeight / 36 : (headerScale ?? (cardHeight ?? 82) / 82);
     cardHeight ??= 82 * scale;
     slimHeight ??= 36 * scale;
-    const group = groups[target.section];
+    const group =
+      target.section === "active" && hasWorkingHeader
+        ? target.activeAfterWorking
+          ? activeAfterWorking
+          : activeBeforeWorking
+        : groups[target.section];
     const order = target.section === "settled" ? input.settledOrder : target.rows;
     const ranks = new Map(order.map((key, index) => [key, index]));
     const rank = ranks.get(active.key) ?? Number.POSITIVE_INFINITY;
@@ -305,10 +326,18 @@ export function createSidebarSortingStrategy(input: {
     marker("pinned-header");
     projected.push(...groups.pinned);
     marker("pinned-divider");
-    section("active");
-    if (items.some((item) => item.kind === "marker" && item.marker === "working-header")) {
+    if (hasWorkingHeader) {
+      if (activeBeforeWorking.length === 0 && activeAfterWorking.length === 0) {
+        marker("active-placeholder");
+      } else {
+        projected.push(...activeBeforeWorking);
+      }
       marker("working-header");
       projected.push(...groups.working);
+      if (workingEndIndex >= 0) marker("working-end");
+      projected.push(...activeAfterWorking);
+    } else {
+      section("active");
     }
     if (
       groups.snoozed.length > 0 ||
@@ -333,7 +362,9 @@ export function createSidebarSortingStrategy(input: {
         item.kind === "thread" && item.key === active.key && active.section !== item.section;
       if (
         item.kind === "marker" &&
-        (item.marker === "pinned-header" || item.marker === "pinned-divider")
+        (item.marker === "pinned-header" ||
+          item.marker === "pinned-divider" ||
+          (item.marker === "working-end" && (rect?.height ?? 0) === 0))
       ) {
         // Each boundary cancels the list's 1px gap with a negative margin.
         return (rect?.height ?? 0) - 1;
@@ -347,7 +378,7 @@ export function createSidebarSortingStrategy(input: {
           ? fallback
           : (rect?.height ?? fallback);
     });
-    const firstShelf = items.findIndex(isShelfHeader);
+    const firstShelf = items.findIndex(isBottomShelfHeader);
     const shelfRect = rects[firstShelf];
     // Collapsed group members mount no row, so their rects are holes.
     const beforeShelf = rects.slice(0, firstShelf).findLast(Boolean);
@@ -362,7 +393,7 @@ export function createSidebarSortingStrategy(input: {
     const result = items.map(() => hidden);
     let top = rects[0].top;
     for (const [projectedIndex, item] of projected.entries()) {
-      if (isShelfHeader(item)) {
+      if (isBottomShelfHeader(item)) {
         top += shelfSpace;
         shelfSpace = 0;
       }

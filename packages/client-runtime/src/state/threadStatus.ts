@@ -1,5 +1,5 @@
 import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
-import { hasUnseenPermissionDenial, hasUnseenRunFailure } from "./threadSettled.ts";
+import { hasUnseenPermissionDenial, hasUnseenRunFailure, threadWokeAt } from "./threadSettled.ts";
 
 export type ThreadListStatus =
   | "connecting"
@@ -121,6 +121,55 @@ export function resolveThreadListRowStatus(thread: ThreadListRowStatusInput): Th
   // A runtime failure without a failed run has nothing to date it, so it stays.
   if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
   return hasUnseenRunFailure(thread) ? status : "ready";
+}
+
+export type ThreadAwaitingViewInput = ThreadListRowStatusInput &
+  Pick<
+    EnvironmentThreadShell,
+    | "hasActionableProposedPlan"
+    | "interactionMode"
+    | "settledOverride"
+    | "snoozedAt"
+    | "snoozedUntil"
+    | "pendingUserInputAt"
+  >;
+
+/** Whether an active thread waits on the user (unread result, request, failure, plan, wake, or running group row). */
+export function isThreadAwaitingView(
+  thread: ThreadAwaitingViewInput,
+  options: { readonly now: string },
+): boolean {
+  const status = resolveThreadListRowStatus(thread);
+  if (
+    status === "approval" ||
+    status === "input" ||
+    status === "action" ||
+    status === "request" ||
+    status === "limited" ||
+    status === "failed" ||
+    status === "preparing" ||
+    status === "working" ||
+    status === "waiting"
+  ) {
+    return true;
+  }
+  if (hasUnseenCompletion(thread)) return true;
+  if (thread.interactionMode === "plan" && thread.hasActionableProposedPlan) return true;
+  if (thread.lastVisitedAt !== undefined && thread.settledOverride !== "settled") {
+    const { source, ...rest } = thread;
+    const wokeAt = threadWokeAt(source === undefined ? rest : { ...rest, source }, options);
+    if (wokeAt !== null) {
+      const wokeAtMs = Date.parse(wokeAt);
+      const lastVisitedAtMs = Date.parse(thread.lastVisitedAt ?? "");
+      if (
+        !Number.isNaN(wokeAtMs) &&
+        (Number.isNaN(lastVisitedAtMs) || lastVisitedAtMs < wokeAtMs)
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** Whether a row steps back visually: it is busy, or it is read and has nothing new. */

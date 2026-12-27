@@ -360,7 +360,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   threadRowLayout: {},
   threadRowLayoutSetAt: "",
   connectionTracesEnabled: true,
-  threadListWorkingShelfExpanded: false,
+  threadListWorkingShelfExpanded: true,
   threadListCollapsedProjectFolders: [],
   threadListToggledGroups: [],
   threadListSnoozedShelfExpanded: false,

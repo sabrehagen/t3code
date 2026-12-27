@@ -12,11 +12,14 @@ import type {
 import {
   buildThreadListItems,
   buildThreadListRowItems,
+  filterActiveSplitCandidates,
   getThreadListOrderedSection,
+  resolveNextHeldAboveWorking,
   resolveOlderSettledScopes,
   threadListInboxReturns,
   threadListLayoutTime,
   threadListMinute,
+  type HeldAboveWorkingState,
   type ThreadListItem,
   type ThreadListMessageMatches,
   type ThreadListProjectFolders,
@@ -205,6 +208,29 @@ export function useThreadList(input: {
       observeInbox(workingShelfEnabled && projectFolders === null ? threads : null, inboxVersion),
     [threads, workingShelfEnabled, projectFolders, inboxVersion],
   );
+  const splitWorkingShelfEnabled = workingShelfEnabled && projectFolders === null;
+  const [heldAboveWorking, setHeldAboveWorking] = useState<HeldAboveWorkingState>({
+    routeKey: null,
+    heldKey: null,
+  });
+  const nextHeldAboveWorking = resolveNextHeldAboveWorking({
+    current: heldAboveWorking,
+    routeKey: input.selectedThreadKey,
+    workingShelfEnabled: splitWorkingShelfEnabled,
+    activeThreads: splitWorkingShelfEnabled
+      ? filterActiveSplitCandidates(threads, {
+          now: layoutTime,
+          workingShelfEnabled: true,
+          isWorking: inbox.isWorking,
+          queuedThreadKeys: input.queuedThreadKeys,
+        })
+      : [],
+    now: layoutTime,
+  });
+  if (nextHeldAboveWorking !== heldAboveWorking) {
+    setHeldAboveWorking(nextHeldAboveWorking);
+  }
+  const heldAboveWorkingKey = nextHeldAboveWorking.heldKey;
   // Section order does not depend on reorder permissions, so host readiness updates skip re-sorting.
   const orderedReorderSections = useMemo(
     () => ({
@@ -310,6 +336,7 @@ export function useThreadList(input: {
         snoozedShelfExpanded: input.snoozedShelfExpanded,
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
+        heldAboveWorkingKey,
         toggledGroupKeys: input.toggledGroupKeys,
         isListedSettled: isListed,
         unloadedSettledCount: unloadedCount(
@@ -344,6 +371,7 @@ export function useThreadList(input: {
       input.snoozedShelfExpanded,
       input.settledShelfExpanded,
       input.selectedThreadKey,
+      heldAboveWorkingKey,
       input.toggledGroupKeys,
       isListed,
       unloadedCount,
@@ -391,6 +419,7 @@ export function useThreadList(input: {
       workingCount: layout.workingCount,
       workingShelfExpanded: input.workingShelfExpanded,
       workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+      workingShelfEndIndex: layout.workingShelfEndIndex,
       snoozedCount: layout.snoozedCount,
       snoozedShelfExpanded: input.snoozedShelfExpanded,
       snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,

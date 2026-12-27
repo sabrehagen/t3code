@@ -1365,8 +1365,14 @@ describe("Working section beta", () => {
     ]);
   });
 
-  it("folds unpinned working threads into a collapsed shelf", () => {
-    const layout = build();
+  it("places working threads below attention/unread threads and above viewed threads", () => {
+    const unreadLate = {
+      ...threads[1]!,
+      lastVisitedAt: "2026-06-01T02:00:00.000Z",
+    };
+    const layout = build({
+      threads: [threads[0]!, unreadLate, threads[2]!, threads[3]!, threads[4]!],
+    });
     expect(ids(layout)).toEqual([
       "pinned-working",
       "finished-late",
@@ -1374,7 +1380,19 @@ describe("Working section beta", () => {
       "finished-early",
     ]);
     expect(layout.workingCount).toBe(1);
-    expect(layout.workingShelfHeaderIndex).toBe(4);
+    expect(layout.workingShelfHeaderIndex).toBe(3);
+    expect(layout.workingShelfEndIndex).toBe(3);
+
+    const allRead = build();
+    expect(ids(allRead)).toEqual([
+      "pinned-working",
+      "asks-approval",
+      "finished-late",
+      "finished-early",
+    ]);
+    expect(allRead.workingCount).toBe(1);
+    expect(allRead.workingShelfHeaderIndex).toBe(2);
+    expect(allRead.workingShelfEndIndex).toBe(2);
 
     const off = build({ workingShelfEnabled: false });
     expect(ids(off)).toContain("working");

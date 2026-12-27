@@ -600,6 +600,30 @@ describe("Working shelf (beta)", () => {
         activeOrder: ["a1", "a2", "p1"],
       });
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
+
+      const splitItems: readonly SidebarListItem[] = [
+        marker("pinned-header"),
+        row("p1", "pinned"),
+        marker("pinned-divider"),
+        row("u1", "active"),
+        marker("working-header"),
+        row("w1", "working"),
+        marker("working-end"),
+        { kind: "thread", key: "v1", section: "active", viewed: true },
+        { kind: "thread", key: "v2", section: "active", viewed: true },
+        marker("settled-header"),
+        row("s1", "settled"),
+      ];
+      // Viewed rows reorder within the viewed band without crossing Working into unread rows.
+      expect(resolveSidebarDropTarget(splitItems, "v2", "v1")).toMatchObject({
+        section: "active",
+        activeAfterWorking: true,
+        activeOrder: ["u1", "v2", "v1"],
+        activePlacementOrder: ["v2", "v1"],
+      });
+      expect(resolveSidebarDropTarget(splitItems, "v2", "u1")).toBeNull();
+      expect(resolveSidebarDropTarget(splitItems, "u1", "v1")).toBeNull();
+      expect(resolveSidebarDropTarget(splitItems, "v1", "w1")).toBeNull();
     });
 
     describe("thread groups", () => {

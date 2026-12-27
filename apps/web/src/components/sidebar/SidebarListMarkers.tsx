@@ -110,6 +110,22 @@ export function SidebarDragBoundary(props: {
   );
 }
 
+export function SidebarWorkingDivider(props: { visible: boolean }) {
+  return (
+    <SortableSidebarMarker
+      marker="working-end"
+      data-testid="sidebar-working-end"
+      className={
+        props.visible
+          ? "pointer-events-none relative mx-0.5 py-1"
+          : "pointer-events-none relative mx-0.5 -mb-px h-0"
+      }
+    >
+      {props.visible ? <div aria-hidden className="mx-1.5 h-px bg-sidebar-border/60" /> : null}
+    </SortableSidebarMarker>
+  );
+}
+
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;

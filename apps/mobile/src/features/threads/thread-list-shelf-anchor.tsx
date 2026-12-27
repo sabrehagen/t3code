@@ -22,11 +22,7 @@ const SHELF_SPACER_ITEM: ThreadListShelfSpacerItem = {
 };
 
 function isShelfHeaderItem(item: { readonly type: string }): boolean {
-  return (
-    item.type === "list-working-shelf" ||
-    item.type === "list-snoozed-shelf" ||
-    item.type === "list-settled-shelf"
-  );
+  return item.type === "list-snoozed-shelf" || item.type === "list-settled-shelf";
 }
 
 /** Places a single anchor spacer right before the first shelf header so shelves sit at the bottom when content is short. */

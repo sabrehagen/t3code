@@ -214,6 +214,7 @@ export type SidebarListMarker =
   | "settled-placeholder"
   | "pinned-divider"
   | "working-header"
+  | "working-end"
   | "snoozed-header"
   | "settled-header";
 
@@ -226,6 +227,8 @@ export type SidebarListItem =
       readonly kind: "thread";
       readonly key: string;
       readonly section: SidebarSection;
+      /** Active row already viewed by the user, listed below the Working shelf. */
+      readonly viewed?: true;
       /** The thread group this row lists under. */
       readonly group?: string;
       /** A member of a collapsed group. It keeps its place in the order and draws no row. */
@@ -236,6 +239,7 @@ export type SidebarListItem =
       readonly kind: "group";
       readonly key: string;
       readonly section: SidebarSection;
+      readonly viewed?: true;
       readonly group: string;
       readonly collapsed?: true;
     }
@@ -250,7 +254,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
   for (let i = 0; i < index && i < items.length; i += 1) {
     const item = items[i]!;
     if (item.kind !== "marker") continue;
-    if (item.marker === "pinned-divider") section = "active";
+    if (item.marker === "pinned-divider" || item.marker === "working-end") section = "active";
     else if (item.marker === "working-header") section = "working";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
@@ -262,6 +266,10 @@ type SidebarDropTarget = {
   readonly section: "pinned" | "active" | "settled";
   readonly pinnedOrder: readonly string[];
   readonly activeOrder: readonly string[];
+  /** Active threads in the same unread/viewed band as the drop, used for order-key planning. */
+  readonly activePlacementOrder?: readonly string[];
+  /** Set when an Active drop lands after the Working shelf. */
+  readonly activeAfterWorking?: true;
   /** The headings and threads of the target section, in the order the drop gives them. */
   readonly rows: readonly string[];
   /** The group the dropped thread ends in. */
@@ -328,27 +336,40 @@ export function resolveSidebarDropTarget(
   const section = sectionAtSidebarSlot(moved, at);
   if (section === "working" || section === "snoozed") return null;
   if (active.kind === "group" && (section !== active.section || section === "settled")) return null;
+  const workingEndInMoved = moved.findIndex(
+    (item) => item.kind === "marker" && item.marker === "working-end",
+  );
+  const slotAfterWorking = section === "active" && workingEndInMoved >= 0 && at > workingEndInMoved;
   const pinnedOrder: string[] = [];
   const activeOrder: string[] = [];
+  const activeBeforeWorkingOrder: string[] = [];
+  const activeAfterWorkingOrder: string[] = [];
   const pinnedRows: string[] = [];
   const activeRows: string[] = [];
   let listsGroup = active.kind === "group" || active.group !== undefined;
   let currentSection: SidebarSection = "pinned";
+  let passedWorkingEnd = false;
   for (const item of moved) {
     if (item.kind === "marker") {
       if (item.marker === "pinned-divider") currentSection = "active";
-      else if (
-        item.marker === "working-header" ||
-        item.marker === "snoozed-header" ||
-        item.marker === "settled-header"
-      )
-        break;
+      else if (item.marker === "working-header") currentSection = "working";
+      else if (item.marker === "working-end") {
+        currentSection = "active";
+        passedWorkingEnd = true;
+      } else if (item.marker === "snoozed-header" || item.marker === "settled-header") break;
       continue;
     }
+    if (currentSection === "working") continue;
     (currentSection === "pinned" ? pinnedRows : activeRows).push(item.key);
-    if (item.kind === "thread")
-      (currentSection === "pinned" ? pinnedOrder : activeOrder).push(item.key);
-    else if (currentSection === section) listsGroup = true;
+    if (item.kind === "thread") {
+      if (currentSection === "pinned") {
+        pinnedOrder.push(item.key);
+      } else {
+        activeOrder.push(item.key);
+        const inAfterBand = workingEndInMoved >= 0 ? passedWorkingEnd : item.viewed === true;
+        (inAfterBand ? activeAfterWorkingOrder : activeBeforeWorkingOrder).push(item.key);
+      }
+    } else if (currentSection === section) listsGroup = true;
   }
   const before = moved[at - 1];
   const after = moved[at + block.length];
@@ -372,6 +393,30 @@ export function resolveSidebarDropTarget(
         ? !item.marker.endsWith("-placeholder")
         : item.kind === "thread" || inGroup(rest[index + 1], item.group),
     );
+  // Active lists unread/attention rows before viewed rows (with Working in between).
+  const activeBandViewed =
+    section === "active" &&
+    (workingEndInMoved >= 0
+      ? slotAfterWorking
+      : active.section === "active"
+        ? active.viewed === true
+        : (before?.kind !== "marker" && before?.viewed === true) ||
+          (below?.kind !== "marker" && below?.viewed === true && before?.kind === "marker"));
+  if (section === "active" && active.section === "active") {
+    if (workingEndInMoved >= 0) {
+      const origWorkingEnd = items.findIndex(
+        (item) => item.kind === "marker" && item.marker === "working-end",
+      );
+      const origAfterWorking = origWorkingEnd >= 0 && activeIndex > origWorkingEnd;
+      if (origAfterWorking !== slotAfterWorking) return null;
+    } else {
+      const crossesViewedBand =
+        active.viewed === true
+          ? below?.kind !== "marker" && below !== undefined && below.viewed !== true
+          : before?.kind !== "marker" && before?.viewed === true;
+      if (crossesViewedBand) return null;
+    }
+  }
   // Active lists groups before ungrouped threads, so a row cannot land on the other side of that line.
   const crosses =
     group === null
@@ -389,6 +434,7 @@ export function resolveSidebarDropTarget(
         ? lead(index + step, step)
         : null;
     }
+    if (section === "active" && (item.viewed === true) !== activeBandViewed) return null;
     // In Active, a unit is bounded only by units of its own kind.
     if (section === "active" && loose(item) === (group !== null)) return lead(index + step, step);
     if (loose(item)) return item.key;
@@ -411,10 +457,23 @@ export function resolveSidebarDropTarget(
       : undefined;
   let top = at;
   if (joins) while (inGroup(moved[top - 1], group)) top -= 1;
+  const hasSplitActiveBands =
+    workingEndInMoved >= 0 ||
+    (activeBeforeWorkingOrder.length > 0 && activeAfterWorkingOrder.length > 0);
+  const activePlacementOrder =
+    section === "active" && hasSplitActiveBands
+      ? (activeBandViewed ? activeAfterWorkingOrder : activeBeforeWorkingOrder).includes(active.key)
+        ? activeBandViewed
+          ? activeAfterWorkingOrder
+          : activeBeforeWorkingOrder
+        : activeOrder
+      : undefined;
   return {
     ...(heir === undefined ? {} : { heir }),
     ...(joins ? { above: moved.slice(top, at).map(sidebarListItemId) } : {}),
     ...(at === activeIndex && group === own ? { stays: true as const } : {}),
+    ...(slotAfterWorking ? { activeAfterWorking: true as const } : {}),
+    ...(activePlacementOrder ? { activePlacementOrder } : {}),
     section,
     pinnedOrder,
     activeOrder,
@@ -574,7 +633,14 @@ export function planSidebarThreadDrop(input: {
   readonly supportsSettlement?: boolean;
   readonly target: Pick<
     SidebarDropTarget,
-    "section" | "pinnedOrder" | "activeOrder" | "bounds" | "heir" | "above" | "stays"
+    | "section"
+    | "pinnedOrder"
+    | "activeOrder"
+    | "activePlacementOrder"
+    | "bounds"
+    | "heir"
+    | "above"
+    | "stays"
   >;
   readonly pinnedOrder: readonly string[];
   readonly pinnedKeysById: ReadonlyMap<string, string | null | undefined>;
@@ -714,7 +780,7 @@ export function planSidebarThreadDrop(input: {
       ) {
         return { kind: "none" };
       }
-      const assignments = arrange(order, activeKeysById);
+      const assignments = arrange(target.activePlacementOrder ?? order, activeKeysById);
       if (assignments === null) return { kind: "none" };
       return {
         kind: "move-active",

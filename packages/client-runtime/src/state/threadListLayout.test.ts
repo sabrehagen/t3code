@@ -136,6 +136,85 @@ describe("buildThreadListItems", () => {
     );
   });
 
+  it("places Working between unread/needs-attention threads and already-viewed active threads", () => {
+    const idleBase = {
+      ...active!,
+      runtime: null,
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      hasActionableProposedPlan: false,
+      pendingSubagentRequest: null,
+      pendingGuestMessageCount: 0,
+      source: {
+        ...active!.source,
+        pendingRuntimeRequest: null,
+      },
+    };
+    const unread = {
+      ...idleBase,
+      id: ThreadId.make("unread"),
+      createdAt: "2026-06-01T00:00:00.000Z",
+      lastVisitedAt: "2026-06-01T01:00:00.000Z",
+      latestRun: {
+        ...active!.latestRun!,
+        status: "completed" as const,
+        completedAt: "2026-06-01T02:00:00.000Z",
+      },
+    };
+    const viewed = {
+      ...idleBase,
+      id: ThreadId.make("viewed"),
+      createdAt: "2026-06-01T00:00:00.000Z",
+      lastVisitedAt: "2026-06-01T04:00:00.000Z",
+      latestRun: {
+        ...active!.latestRun!,
+        status: "completed" as const,
+        completedAt: "2026-06-01T03:00:00.000Z",
+      },
+    };
+    const running = {
+      ...working!,
+      id: ThreadId.make("running"),
+    };
+    const layout = buildThreadListItems({
+      threads: [viewed, running, unread],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workingShelfEnabled: true,
+      workingShelfExpanded: true,
+      isWorking: (thread) => thread.id === running.id,
+    });
+    expect(layout.workingShelfHeaderIndex).toBe(1);
+    expect(layout.workingShelfEndIndex).toBe(2);
+    const rows = buildThreadListRowItems({
+      ...layout,
+      pendingTasks: [],
+      workingShelfExpanded: true,
+    });
+    expect(rows.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type))).toEqual(
+      [unread.id, "list-working-shelf", running.id, viewed.id],
+    );
+
+    // Holding a just-opened unread thread keeps it above Working even after lastVisitedAt advances.
+    const justRead = { ...unread, lastVisitedAt: "2026-06-01T05:00:00.000Z" };
+    const heldLayout = buildThreadListItems({
+      threads: [viewed, running, justRead],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      workingShelfEnabled: true,
+      workingShelfExpanded: true,
+      heldAboveWorkingKey: `${justRead.environmentId}:${justRead.id}`,
+      isWorking: (thread) => thread.id === running.id,
+    });
+    expect(heldLayout.items.map((item) => item.thread.id)).toEqual([
+      justRead.id,
+      running.id,
+      viewed.id,
+    ]);
+  });
+
   it("lays out collapsible group headings and shares snooze wake labels", () => {
     const groupA = { id: "group-a", name: "Alpha" };
     const icon = { kind: "lucide", name: "bug", color: "red" } as const;
